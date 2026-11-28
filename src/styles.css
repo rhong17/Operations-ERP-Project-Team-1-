@@ -633,3 +633,44 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .mrp-toggle .icon { transition: transform .15s; color: var(--muted); }
 .mrp-card.open .mrp-toggle .icon { transform: rotate(90deg); }
 .mrp-toggle:hover { color: var(--brand); }
+
+/* ---------- Installable app (home-screen icon, full-screen) ---------- */
+.install-btn { display: flex; align-items: center; gap: 9px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 6px; padding: 8px 12px; }
+.install-btn img { border-radius: 5px; flex: none; }
+.side-install { margin: 20px 12px 0; width: calc(100% - 24px); background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); color: #fff; }
+.side-install:hover { background: rgba(255,255,255,.14); }
+.welcome-install { margin: 16px auto 0; background: var(--panel); border: 1px solid var(--line-strong); color: var(--brand); }
+.welcome-install:hover { border-color: var(--brand); }
+.install-help { max-width: 440px; }
+.install-steps { margin: 0 0 14px; padding-left: 20px; line-height: 1.7; }
+.install-steps li + li { margin-top: 6px; }
+.install-key { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 24px; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 5px; vertical-align: middle; color: var(--blue); font-weight: 700; }
+
+/* iPhone zooms the whole page when a field under 16px gets focus; keep fields at 16px on touch screens */
+@media (pointer: coarse) and (max-width: 900px) {
+  input, select, textarea { font-size: 16px; }
+}
+/* Installed app: no browser bar, so leave room for the phone's status bar / home indicator */
+@media (display-mode: standalone) {
+  .topbar { padding-top: max(10px, env(safe-area-inset-top)); }
+  .page { padding-bottom: max(60px, env(safe-area-inset-bottom)); }
+  .side { padding-top: max(20px, env(safe-area-inset-top)); }
+}
+
+/* Phones: dim the page behind the open menu (tap it to close); show a soft edge shadow when a
+   table or tab row continues off-screen, so people know to swipe sideways */
+.side-backdrop { display: none; }
+@media (max-width: 900px) {
+  .side-backdrop { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(16, 20, 50, .45); animation: fade-in .15s ease-out; }
+  .tbl-wrap, .tabs {
+    background:
+      linear-gradient(to right, var(--sb-bg) 30%, transparent) left / 32px 100% no-repeat local,
+      linear-gradient(to left, var(--sb-bg) 30%, transparent) right / 32px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgba(26, 32, 81, .18), transparent) left / 12px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgba(26, 32, 81, .18), transparent) right / 12px 100% no-repeat scroll;
+  }
+  .tbl-wrap { --sb-bg: var(--panel); }
+  .tabs { --sb-bg: var(--bg); scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+}
+@keyframes fade-in { from { opacity: 0; } }
