@@ -19,7 +19,7 @@ export function Page({ title, subtitle, actions, how, children }) {
           {subtitle && <p className="muted">{subtitle}</p>}
         </div>
         <div className="row gap wrap">
-          {how && <button className={'how-btn ' + (open ? 'on' : '')} onClick={toggle} aria-expanded={open}>ⓘ How this works</button>}
+          {how && <button className={'how-btn ' + (open ? 'on' : '')} onClick={toggle} aria-expanded={open} aria-label="How this works">ⓘ<span className="how-label"> How this works</span></button>}
           {actions}
         </div>
       </div>
@@ -563,7 +563,7 @@ export function RipplePanel() {
 
 export function LiveDot() {
   const { live, lastSync } = useData()
-  return <span className={'live ' + (live ? 'on' : '')} title={lastSync ? 'Last refresh ' + dt(lastSync) : ''}>{live ? 'Live' : 'Connecting…'}</span>
+  return <span className={'live ' + (live ? 'on' : '')} title={lastSync ? 'Last refresh ' + dt(lastSync) : ''} aria-label={live ? 'Live' : 'Connecting'}><span className="live-text">{live ? 'Live' : 'Connecting…'}</span></span>
 }
 
 // Simple bar chart (no library): rows [{label, value}]

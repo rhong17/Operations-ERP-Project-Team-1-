@@ -36,7 +36,7 @@ function POList() {
   const lastRec = groupBy(db.po_receipts, 'po_id')
   return <>
     <div className="row gap wrap" style={{ marginBottom: 10 }}>
-      <select style={{ maxWidth: 220 }} value={filter} onChange={e => setFilter(e.target.value)}>
+      <select style={{ width: 'auto' }} value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="open">Open (draft, sent, partly received)</option><option value="received">Received</option><option value="closed">Closed</option><option value="cancelled">Cancelled</option><option value="all">All</option>
       </select><div className="spacer" /><button className="btn primary" onClick={() => setCreating(true)}>+ New purchase order</button>
     </div>

@@ -5,6 +5,7 @@ import { DataProvider, useData } from './lib/data.jsx'
 import { Toasts, RipplePanel, LiveDot, LoadingScreen, OnlineUsers } from './components/ui.jsx'
 import { QuickSearch, QuickSearchButton } from './components/QuickSearch.jsx'
 import { InstallApp } from './components/InstallApp.jsx'
+import { useCardTables } from './components/CardTables.js'
 import Dashboard from './pages/Dashboard.jsx'
 import POS from './pages/POS.jsx'
 import SalesOrders from './pages/SalesOrders.jsx'
@@ -79,6 +80,7 @@ function Shell({ profile }) {
   const { db, error, isStaff, setRipple } = useData()
   const [menu, setMenu] = useState(false)
   const loc = useLocation()
+  useCardTables()
   useEffect(() => { setMenu(false); setRipple(null) }, [loc.pathname, setRipple])
   if (error && !db) return <div className="auth"><div className="auth-card"><h1>Can't load data</h1><p className="error-text">{error}</p><p>If this is a new Supabase project, run the three SQL files first (see <b>docs/SETUP.md</b>).</p><button className="btn" onClick={() => supabase.auth.signOut()}>Sign out</button></div></div>
   if (!db) return <LoadingScreen />
