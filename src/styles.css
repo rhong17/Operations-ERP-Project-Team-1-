@@ -613,3 +613,23 @@ input.scan-pulse-bad { border-color: var(--red) !important; box-shadow: 0 0 0 4p
   .act-text { flex-basis: calc(100% - 110px); }
   .act-time { width: auto; }
 }
+
+/* ---------- Polish: phones, chart labels, collapsible MRP records, button icons ---------- */
+.stat-value { white-space: nowrap; }
+@media (max-width: 600px) {
+  .stat-value { font-size: 21px; }
+  /* many weekly bars on a narrow screen: label every other bar instead of cutting every label */
+  .bars.dense .bar-col:nth-child(even) .bar-label { visibility: hidden; }
+  .bars.dense .bar-label { overflow: visible; text-overflow: clip; max-width: none; }
+}
+@media (max-width: 380px) { .stat-value { font-size: 18px; } }
+
+.btn .icon { margin-right: 5px; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+.mrp-card:not(.open) .mrp-head { margin-bottom: 0; }
+.mrp-head h2 { margin: 0; }
+.mrp-toggle { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.mrp-toggle .icon { transition: transform .15s; color: var(--muted); }
+.mrp-card.open .mrp-toggle .icon { transform: rotate(90deg); }
+.mrp-toggle:hover { color: var(--brand); }

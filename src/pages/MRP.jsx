@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useData } from '../lib/data.jsx'
-import { Page, Card, Badge, Empty, Modal, ItemName } from '../components/ui.jsx'
+import { Page, Card, Badge, Empty, Modal, ItemName, Icon } from '../components/ui.jsx'
 import { runMRP, num, dfmt, dshort, qtyFmt, todayLima, addDays, effQty } from '../lib/calc.js'
 import { NewPO } from './Purchasing.jsx'
 import { NewWO } from './Production.jsx'
@@ -18,10 +18,14 @@ export default function MRP() {
   const [po, setPo] = useState(null)
   const [wo, setWo] = useState(null)
   const [bom, setBom] = useState(null)
+  const [openIds, setOpenIds] = useState({})     // id → true/false once someone clicks; otherwise items that need an order start open
   const mrp = useMemo(() => runMRP(db, ix, { today: todayLima(), weeks }), [db, ix, weeks])
   const records = mrp.records.filter(r => (show === 'all' || r.gross.some(x => x > 0) || r.sched.some(x => x > 0) || r.pastDueRelease > 0)
     && (!focus || r.item.id === focus || (ix.bomBy.get(focus) || []).some(b => b.component_id === r.item.id)))
   const levels = [...new Set(records.map(r => r.level))].sort()
+  const needsOrder = r => r.pol.some(x => x > 0) || r.pastDueRelease > 0
+  const isOpen = r => openIds[r.item.id] ?? needsOrder(r)
+  const setAll = v => setOpenIds(Object.fromEntries(records.map(r => [r.item.id, v])))
   const fmt = (r, v) => (v ? num(v, r.item.uom === 'unit' || r.item.uom === 'pack' ? 0 : 2) : '')
 
   return (
@@ -30,12 +34,16 @@ export default function MRP() {
         <p><b>MRP answers: what do we need to buy or make, how much, and when must we order it?</b> It starts from the <b>master production schedule</b> — the parent quantities on confirmed sales orders (Order Placed), placed in the week they are requested — then works down each bill of materials.</p>
         <p>Each item gets the record from class: <code>Net req. = Gross req. − Scheduled receipts − Projected on hand (prior week)</code>; a planned order covers the net requirement (<b>L4L</b> = exactly the net amount, <b>FOQ</b> = multiples of a fixed lot); it is <b>released</b> earlier by the item's lead time (days ÷ 7, rounded up to weeks). A parent's <b>planned order releases × quantity per</b> (incl. scrap allowance) become its components' <b>gross requirements</b> — that's dependent demand. Items are processed by level so each parent is planned before its components (the 3-pack kit is level 0, the tees inside it level 1, fabric level 2).</p>
         <p><b>Scheduled receipts</b> = open purchase orders (by expected date) and open work orders (by due date). Anything requested before this week counts in week 1. A release that would fall before week 1 is <b className="neg">past due</b>: the order-by date has already passed, so expedite it.</p>
+        <p>Items that need a planned order start <b>open</b>; items already covered by stock and open orders start collapsed with a one-line status. Click any item (or <b>Expand all</b>) to see its full record.</p>
       </>}>
       <Card>
         <div className="row gap wrap">
           <label className="row gap small">Horizon <select value={weeks} onChange={e => setWeeks(Number(e.target.value))} style={{ width: 110 }}>{[4, 6, 8].map(w => <option key={w} value={w}>{w} weeks</option>)}</select></label>
           <label className="row gap small">Show <select value={show} onChange={e => setShow(e.target.value)} style={{ width: 200 }}><option value="active">Items with requirements</option><option value="all">All items</option></select></label>
           <label className="row gap small">Focus on parent <select value={focus} onChange={e => setFocus(e.target.value)} style={{ width: 260 }}><option value="">All items</option>{db.items.filter(i => ix.bomBy.has(i.id)).map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select></label>
+          <div className="spacer" />
+          <button className="btn small ghost" onClick={() => setAll(true)}>Expand all</button>
+          <button className="btn small ghost" onClick={() => setAll(false)}>Collapse all</button>
         </div>
       </Card>
 
@@ -56,9 +64,11 @@ export default function MRP() {
         <div key={level}>
           <h3>Level {level} · {level === 0 ? 'parent items (master production schedule from sales orders)' : level === 1 ? 'components / sub-assemblies of level-0 items' : 'components of level-1 items'}</h3>
           {records.filter(r => r.level === level).map(r => (
-            <Card key={r.item.id}>
+            <Card key={r.item.id} className={'mrp-card' + (isOpen(r) ? ' open' : '')}>
               <div className="mrp-head">
-                <h2><ItemName item={r.item} /></h2>
+                <h2><button className="mrp-toggle" onClick={() => setOpenIds(o => ({ ...o, [r.item.id]: !isOpen(r) }))} aria-expanded={isOpen(r)}>
+                  <Icon name="chevron" /><ItemName item={r.item} /></button></h2>
+                <MrpSummary r={r} fmt={fmt} />
                 <div className="mrp-meta">
                   <Badge>{r.item.id}</Badge><Badge tone="blue">LT = {r.item.lead_time_days} d → {r.ltWeeks} wk</Badge>
                   <Badge tone="brand">Q: {r.item.lot_rule}{r.item.lot_rule === 'FOQ' ? ' ' + r.item.lot_qty : ''}</Badge>
@@ -67,6 +77,7 @@ export default function MRP() {
                   {r.beyond > 0 && <Badge tone="amber">{r.beyond} more demand after horizon</Badge>}
                 </div>
               </div>
+              {isOpen(r) && <>
               <div className="tbl-wrap"><table className="mrp">
                 <thead><tr><th>Week</th><th>Start</th>{mrp.weekStarts.map((w, k) => <th key={w}>{k + 1}<div className="small muted" style={{ fontWeight: 400 }}>{dshort(w)}</div></th>)}{r.pastDueRelease > 0 && <th className="late">Past due</th>}</tr></thead>
                 <tbody>{ROWS.map(([k, label]) => (
@@ -79,6 +90,7 @@ export default function MRP() {
                 </tbody>
               </table></div>
               {r.sources.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>Where the numbers come from: {r.sources.slice(0, 8).map(s => `${s.type} ${s.doc} wk${s.week}: ${num(s.qty, 2)}`).join(' · ')}{r.sources.length > 8 ? ' …' : ''}</p>}
+              </>}
             </Card>
           ))}
         </div>
@@ -93,4 +105,12 @@ export default function MRP() {
       </Modal>}
     </Page>
   )
+}
+
+// One-line status shown next to each item, so a collapsed record still says whether action is needed
+function MrpSummary({ r, fmt }) {
+  if (r.pastDueRelease > 0) return <Badge tone="red">Past due · release {fmt(r, r.pastDueRelease)} now</Badge>
+  const wk = r.pol.findIndex(x => x > 0)
+  if (wk >= 0) return <Badge tone="amber">Release {fmt(r, r.pol[wk])} in week {wk + 1}</Badge>
+  return <Badge tone="green">Covered</Badge>
 }
