@@ -1,6 +1,7 @@
 // "Install app" button: puts the ERP on a phone's home screen so it opens full-screen like a native app.
 // Android / desktop Chrome & Edge show their own install dialog; iPhone has no such dialog, so we show the steps.
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 // The browser can offer installation before React has mounted, so catch it as early as possible.
 let deferred = null
@@ -41,7 +42,9 @@ export function InstallApp({ className = '' }) {
     <button type="button" className={'install-btn ' + className} onClick={click}>
       <img src="./icons/icon-192.png" alt="" width="20" height="20" />Install the app
     </button>
-    {help && <div className="modal-bg" onMouseDown={e => e.target === e.currentTarget && setHelp(false)}>
+    {/* Rendered at the page level, not inside the button's parent: on phones the side menu slides in with a CSS
+        transform, which would otherwise squeeze this popup into the 250px menu instead of the whole screen */}
+    {help && createPortal(<div className="modal-bg" onMouseDown={e => e.target === e.currentTarget && setHelp(false)}>
       <div className="modal install-help" role="dialog" aria-label="Install the app">
         <div className="modal-head"><h2>Add Textiles Move to your home screen</h2><button className="icon-btn" onClick={() => setHelp(false)} aria-label="Close">✕</button></div>
         <div className="modal-body">
@@ -57,6 +60,6 @@ export function InstallApp({ className = '' }) {
           <p className="muted small" style={{ marginBottom: 0 }}>It's the same live system as the website: you stay signed in, and every update to the ERP reaches the app automatically.</p>
         </div>
       </div>
-    </div>}
+    </div>, document.body)}
   </>
 }
