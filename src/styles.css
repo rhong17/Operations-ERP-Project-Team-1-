@@ -733,3 +733,36 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .pos-bar .btn { padding: 11px 18px; font-size: 15px; }
   .page:has(.pos-bar) { padding-bottom: 96px; }
 }
+
+/* ---------- Phones: bottom tab bar (Home · POS · Inventory · Activity · More) ---------- */
+.tabbar, .top-brand { display: none; }
+@media (max-width: 900px) {
+  :root { --tabbar-h: calc(58px + env(safe-area-inset-bottom)); }
+  .tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; height: var(--tabbar-h);
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--panel); border-top: 1px solid var(--line-strong); box-shadow: 0 -2px 12px rgba(26, 32, 81, .06); }
+  .tabbar a, .tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0;
+    background: none; border: 0; padding: 6px 2px 4px; font: inherit; font-size: 10.5px; font-weight: 600; letter-spacing: .02em;
+    color: var(--muted); text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; position: relative; }
+  .tabbar a span, .tabbar button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .tabbar .active { color: var(--brand); }
+  .tabbar .active::before { content: ''; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+  .tabbar .active .icon { stroke-width: 2.2; }
+
+  /* the ☰ Menu button is replaced by "More"; a small logo keeps the top bar anchored */
+  .menu-btn { display: none !important; }
+  .top-brand { display: block; margin-right: auto; }
+  .top-brand .brand-logo { width: 30px; height: 30px; font-size: 12px; border-radius: 6px; background: var(--brand); color: #fff; font-family: var(--font-head); font-weight: 900; box-shadow: inset 0 -3px 0 var(--accent); }
+
+  /* everything that sits at the bottom moves up above the tab bar */
+  .page { padding-bottom: calc(var(--tabbar-h) + 28px) !important; }
+  .toasts { bottom: calc(var(--tabbar-h) + 12px); }
+  .ripple { bottom: calc(var(--tabbar-h) + 10px); }
+  .pos-bar { bottom: var(--tabbar-h); padding-bottom: 10px; }
+  .page:has(.pos-bar) { padding-bottom: calc(var(--tabbar-h) + 96px) !important; }
+  .side { padding-bottom: calc(var(--tabbar-h) + 12px); }
+  /* iPhone on its side: keep content clear of the notch */
+  .topbar { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .page { padding-left: max(16px, env(safe-area-inset-left)) !important; padding-right: max(16px, env(safe-area-inset-right)) !important; }
+}
+@media print { .tabbar, .pos-bar { display: none !important; } }
