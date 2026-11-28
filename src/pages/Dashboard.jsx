@@ -4,6 +4,21 @@ import { useData } from '../lib/data.jsx'
 import { Page, Card, Stat, Bars, Badge } from '../components/ui.jsx'
 import { inventoryPolicy, salesLinesInRange, salesByPeriod, money, num, pct, todayLima, addDays, dshort, dfmt, sum, runMRP } from '../lib/calc.js'
 
+// Sizes of the same product and color become one to-do line: "V-Neck Tee · Black — S, M, L, XL".
+// `below` is already sorted by order-by date, so each group keeps its most urgent date.
+function reorderGroups(below) {
+  const groups = new Map()
+  for (const p of below) {
+    const size = p.item.size && p.item.name.endsWith(' · ' + p.item.size) ? p.item.size : null
+    const base = size ? p.item.name.slice(0, -(size.length + 3)) : p.item.name
+    if (!groups.has(base)) groups.set(base, { key: p.item.id, base, sizes: [], orderBy: p.orderBy })
+    if (size) groups.get(base).sizes.push(size)
+  }
+  const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
+  const rank = x => (SIZES.indexOf(x) + 1) || 99
+  return [...groups.values()].map(g => ({ ...g, text: g.sizes.length ? `${g.base} — ${g.sizes.sort((a, b) => rank(a) - rank(b)).join(', ')}` : g.base }))
+}
+
 // Four key numbers, one chart, one to-do list. Detail lives on each module's page.
 export default function Dashboard() {
   const { db, ix } = useData()
@@ -24,7 +39,7 @@ export default function Dashboard() {
       ...db.work_orders.filter(w => ['planned', 'in_progress'].includes(w.status) && w.due_date < today).map(w => ({ key: w.id, tone: 'red', tag: 'Late WO', text: `${w.id} · ${num(w.qty_planned)} ${ix.items.get(w.item_id)?.name}`, when: `due ${dshort(w.due_date)}`, to: '/production' })),
       ...inbound.filter(p => p.expected_date < today).map(p => ({ key: p.id, tone: 'amber', tag: 'Late PO', text: `${p.id} · ${ix.suppliers.get(p.supplier_id)?.name}`, when: `due ${dshort(p.expected_date)}`, to: '/purchasing' })),
       ...openSO.filter(s => s.requested_date <= addDays(today, 7)).map(s => ({ key: s.id, tone: 'blue', tag: 'Ship soon', text: `${s.id} · ${ix.customers.get(s.customer_id)?.name}`, when: dshort(s.requested_date), to: '/sales' })),
-      ...below.slice(0, 5).map(p => ({ key: 'r' + p.item.id, tone: 'amber', tag: 'Reorder', text: p.item.name, when: p.orderBy <= today ? 'today' : dshort(p.orderBy), to: '/purchasing?tab=replenish' })),
+      ...reorderGroups(below).slice(0, 5).map(g => ({ key: 'r' + g.key, tone: 'amber', tag: 'Reorder', text: g.text, when: g.orderBy <= today ? 'today' : dshort(g.orderBy), to: '/purchasing?tab=replenish' })),
     ]
     return {
       todayRev: sum(todayRows, r => r.revenue), mtdRev,

@@ -146,6 +146,9 @@ const ICONS = {
   page: 'M3 3h18v18H3zM3 9h18M9 21V9',
   scissors: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12',
   printer: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z',
+  camera: 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6',
+  chevron: 'M9 18l6-6-6-6',
 }
 export const Icon = ({ name, size = 16 }) => (
   <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -228,7 +231,7 @@ export function ItemSearch({ onPick, filter, placeholder = 'Scan barcode or sear
           onKeyDown={e => {
             if (e.key === 'Enter') { e.preventDefault(); if (/^\d{6,}$/.test(q.trim())) pickCode(q); else if (matches[0]) { onPick(matches[0]); setQ('') } }
           }} />
-        {showCamera && <button type="button" className="btn secondary" title="Scan with camera" onClick={() => setCam(true)}>📷 Camera</button>}
+        {showCamera && <button type="button" className="btn secondary" title="Scan with camera" onClick={() => setCam(true)}><Icon name="camera" /> Camera</button>}
       </div>
       {matches.length > 0 && (
         <div className="dropdown">
@@ -523,7 +526,7 @@ export function RipplePanel() {
   // While a dialog is open on a smaller screen, the panel shrinks to this one-line summary at the top
   // (see .ripple-summary in styles.css) so it never covers the dialog's buttons.
   const summary = [ripple.moves.length ? `${ripple.moves.length} stock move${ripple.moves.length === 1 ? '' : 's'}` : null,
-    ripple.ledger.length ? `journal ${money(dr)} ${balanced ? '✓ balanced' : '⚠'}` : null].filter(Boolean).join(' · ')
+    ripple.ledger.length ? `journal ${money(dr)} ${balanced ? '✓ balanced' : '· out of balance'}` : null].filter(Boolean).join(' · ')
   return (
     <aside className={'ripple' + (expanded ? ' expanded' : '')}>
       <div className="ripple-head">
@@ -549,7 +552,7 @@ export function RipplePanel() {
         <h3>Accounting journal (double entry)</h3>
         <table className="tbl compact"><thead><tr><th>Account</th><th className="num">Debit</th><th className="num">Credit</th></tr></thead><tbody>
           {ripple.ledger.map(l => <tr key={l.id}><td>{l.account}</td><td className="num">{Number(l.debit) ? money(l.debit) : ''}</td><td className="num">{Number(l.credit) ? money(l.credit) : ''}</td></tr>)}
-          <tr className="total"><td>Total {balanced ? '✓ balanced' : '⚠'}</td><td className="num">{money(dr)}</td><td className="num">{money(cr)}</td></tr>
+          <tr className="total"><td>Total {balanced ? '✓ balanced' : '· out of balance'}</td><td className="num">{money(dr)}</td><td className="num">{money(cr)}</td></tr>
         </tbody></table>
       </>}
       <p className="muted small">Also updated automatically: on-hand by location, reorder suggestions, MRP plan, P&amp;L, inventory valuation and turnover — for every logged-in user.</p>
@@ -567,7 +570,7 @@ export function LiveDot() {
 export function Bars({ rows, format = v => v, height = 180 }) {
   const max = Math.max(1, ...rows.map(r => r.value))
   return (
-    <div className="bars" style={{ height }}>
+    <div className={'bars' + (rows.length > 8 ? ' dense' : '')} style={{ height }}>
       {rows.map((r, i) => (
         <div className="bar-col" key={i} title={`${r.label}: ${format(r.value)}`}>
           <div className="bar" style={{ height: `${(r.value / max) * 100}%` }} />
