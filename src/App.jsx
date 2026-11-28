@@ -2,7 +2,7 @@ import { Component, useEffect, useState } from 'react'
 import { HashRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { supabase, configured } from './lib/supabase.js'
 import { DataProvider, useData } from './lib/data.jsx'
-import { Toasts, RipplePanel, LiveDot, LoadingScreen, OnlineUsers } from './components/ui.jsx'
+import { Toasts, RipplePanel, LiveDot, LoadingScreen, OnlineUsers, Icon } from './components/ui.jsx'
 import { QuickSearch, QuickSearchButton } from './components/QuickSearch.jsx'
 import { InstallApp } from './components/InstallApp.jsx'
 import { useCardTables } from './components/CardTables.js'
@@ -76,6 +76,25 @@ const STAFF_NAV = [
 
 const STAFF_PAGES = STAFF_NAV.flatMap(([, links]) => links)
 
+// Phones: the most-used pages sit in a tab bar at the bottom of the screen; "More" opens the full menu
+const STAFF_TABS = [['/', 'Home', 'home'], ['/pos', 'POS', 'cart'], ['/inventory', 'Inventory', 'box'], ['/activity', 'Activity', 'pulse']]
+const CUSTOMER_TABS = [['/', 'Shop', 'cart'], ['/orders', 'My orders', 'file']]
+
+function TabBar({ tabs, menu, setMenu }) {
+  const { pathname } = useLocation()
+  const onTab = tabs.some(([to]) => to === pathname)
+  return (
+    <nav className="tabbar" aria-label="Main">
+      {tabs.map(([to, label, icon]) => (
+        <NavLink key={to} to={to} end={to === '/'} onClick={() => setMenu(false)}><Icon name={icon} size={22} /><span>{label}</span></NavLink>
+      ))}
+      <button type="button" className={menu || !onTab ? 'active' : ''} onClick={() => setMenu(!menu)} aria-expanded={menu}>
+        <Icon name="menu" size={22} /><span>More</span>
+      </button>
+    </nav>
+  )
+}
+
 function Shell({ profile }) {
   const { db, error, isStaff, setRipple } = useData()
   const [menu, setMenu] = useState(false)
@@ -115,6 +134,7 @@ function Shell({ profile }) {
       <div className="main">
         <header className="topbar">
           <button className="btn small menu-btn" onClick={() => setMenu(!menu)}>☰ Menu</button>
+          <div className="top-brand" aria-hidden="true"><div className="brand-logo">TM</div></div>
           {isStaff && <QuickSearchButton />}
           {isStaff && <OnlineUsers pages={STAFF_PAGES} />}
           <LiveDot />
@@ -153,6 +173,7 @@ function Shell({ profile }) {
         )}
         </PageGuard>
       </div>
+      <TabBar tabs={isStaff ? STAFF_TABS : CUSTOMER_TABS} menu={menu} setMenu={setMenu} />
       <Toasts />
       <RipplePanel />
     </div>
