@@ -1,12 +1,12 @@
 import { Component, Suspense, lazy, useEffect, useState } from 'react'
 import { HashRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { supabase, configured } from './lib/supabase.js'
+import { supabase, configured, fromRecoveryLink, authLinkError } from './lib/supabase.js'
 import { DataProvider, useData } from './lib/data.jsx'
 import { Toasts, RipplePanel, LiveDot, LoadingScreen, OnlineUsers, Icon } from './components/ui.jsx'
 import { QuickSearch, QuickSearchButton } from './components/QuickSearch.jsx'
 import { InstallApp } from './components/InstallApp.jsx'
 import { useCardTables } from './components/CardTables.js'
-import Login from './pages/Login.jsx'
+import Login, { NewPassword } from './pages/Login.jsx'
 
 // Pages load on demand: the first screen appears sooner, especially on phones. Once the app is up,
 // the rest download in the background (idle time), so moving between pages stays instant.
@@ -30,11 +30,12 @@ const PageLoading = () => <div className="page" aria-busy="true"><div className=
 export default function App() {
   const [session, setSession] = useState(undefined)
   const [profile, setProfile] = useState(null)
+  const [recovering, setRecovering] = useState(fromRecoveryLink)   // opened from a "reset password" email
 
   useEffect(() => {
     if (!configured) return
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => { setSession(s); if (e === 'PASSWORD_RECOVERY') setRecovering(true) })
     return () => sub.subscription.unsubscribe()
   }, [])
 
@@ -54,7 +55,8 @@ export default function App() {
 
   if (!configured) return <NotConfigured />
   if (session === undefined) return <LoadingScreen label="Loading…" />
-  if (!session) return <Login />
+  if (!session) return <Login notice={authLinkError ? `${authLinkError.replace(/\.$/, '')}. If you were resetting your password, request a new link below.` : recovering ? 'That reset link is invalid or has expired. Request a new one below.' : null} startMode={authLinkError || recovering ? 'forgot' : 'signin'} />
+  if (recovering) return <NewPassword email={session.user?.email} onDone={() => setRecovering(false)} />
   if (!profile) return <LoadingScreen label="Loading your profile…" />
   if (profile.role === 'missing') return <div className="auth"><div className="auth-card"><h1>Profile not found</h1><p>Your login exists but has no ERP profile. Ask a teammate to re-run <code>02_logic.sql</code>, then sign up again.</p><button className="btn" onClick={() => supabase.auth.signOut()}>Sign out</button></div></div>
 

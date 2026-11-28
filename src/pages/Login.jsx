@@ -13,10 +13,10 @@ const TILES = [
 
 // Welcome page: sign in / create account. Teammates enter the team code to get staff access;
 // anyone else who signs up becomes a customer of the online pickup portal.
-export default function Login() {
-  const [mode, setMode] = useState('signin')
+export default function Login({ notice, startMode = 'signin' }) {
+  const [mode, setMode] = useState(startMode)
   const [f, setF] = useState({ email: '', password: '', name: '', code: '' })
-  const [msg, setMsg] = useState(null)
+  const [msg, setMsg] = useState(notice ? { tone: 'error', text: notice } : null)
   const [busy, setBusy] = useState(false)
   const set = k => e => setF({ ...f, [k]: e.target.value })
   const switchTo = m => { setMode(m); setMsg(null) }
@@ -26,6 +26,11 @@ export default function Login() {
     if (mode === 'signin') {
       const { error } = await supabase.auth.signInWithPassword({ email: f.email.trim(), password: f.password })
       if (error) setMsg({ tone: 'error', text: error.message })
+    } else if (mode === 'forgot') {
+      // The email link brings them back to this same address; App then shows "Choose a new password"
+      const { error } = await supabase.auth.resetPasswordForEmail(f.email.trim(), { redirectTo: window.location.origin + window.location.pathname })
+      if (error) setMsg({ tone: 'error', text: error.message })
+      else setMsg({ tone: 'ok', text: `If there's an account for ${f.email.trim()}, a reset link is on its way. Check your inbox (and spam folder).` })
     } else {
       const { data, error } = await supabase.auth.signUp({
         email: f.email.trim(), password: f.password,
@@ -59,16 +64,18 @@ export default function Login() {
 
       <section className="welcome-panel">
         <div className={'welcome-card' + (mode === 'signup' ? ' wide' : '')}>
-          <h2>{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h2>
-          <p className="muted">{mode === 'signin' ? 'Sign in to the Textiles Move ERP.' : 'One login per person, so every transaction records who made it.'}</p>
-          <div className="seg" role="tablist">
+          <h2>{mode === 'signin' ? 'Welcome back' : mode === 'forgot' ? 'Reset your password' : 'Create your account'}</h2>
+          <p className="muted">{mode === 'signin' ? 'Sign in to the Textiles Move ERP.' : mode === 'forgot' ? "Enter your account's email and we'll send you a link to choose a new password." : 'One login per person, so every transaction records who made it.'}</p>
+          {mode !== 'forgot' && <div className="seg" role="tablist">
             <button type="button" role="tab" aria-selected={mode === 'signin'} className={mode === 'signin' ? 'on' : ''} onClick={() => switchTo('signin')}>Sign in</button>
             <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'on' : ''} onClick={() => switchTo('signup')}>Create account</button>
-          </div>
+          </div>}
           <form onSubmit={submit} className={mode === 'signup' ? 'two' : ''}>
             {mode === 'signup' && <label className="field"><span className="field-label">Full name</span><input autoComplete="name" value={f.name} onChange={set('name')} required /></label>}
             <label className="field"><span className="field-label">Email</span><input type="email" autoComplete="email" value={f.email} onChange={set('email')} required /></label>
-            <label className="field"><span className="field-label">Password</span><input type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={6} value={f.password} onChange={set('password')} required placeholder={mode === 'signup' ? 'At least 6 characters' : undefined} /></label>
+            {mode !== 'forgot' && <label className="field"><span className="field-label">Password
+              {mode === 'signin' && <button type="button" className="link-btn forgot-link" onClick={() => switchTo('forgot')}>Forgot password?</button>}</span>
+              <input type="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} minLength={6} value={f.password} onChange={set('password')} required placeholder={mode === 'signup' ? 'At least 6 characters' : undefined} /></label>}
             {mode === 'signup' && <>
               <label className="field"><span className="field-label">Team code <span className="muted">(staff only)</span></span>
                 <input value={f.code} onChange={set('code')} placeholder="Blank if you're a customer" autoComplete="off" /></label>
@@ -78,10 +85,11 @@ export default function Login() {
               </div>
             </>}
             {msg && <p className={msg.tone === 'error' ? 'error-text' : 'pos'}>{msg.text}</p>}
-            <button className="btn primary welcome-submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}</button>
+            <button className="btn primary welcome-submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : mode === 'forgot' ? 'Send reset link' : 'Create account'}</button>
           </form>
           <p className="muted small welcome-switch">
             {mode === 'signin' ? <>New here? <button type="button" className="link-btn" onClick={() => switchTo('signup')}>Create an account</button></>
+              : mode === 'forgot' ? <>Remembered it? <button type="button" className="link-btn" onClick={() => switchTo('signin')}>Back to sign in</button></>
               : <>Already have an account? <button type="button" className="link-btn" onClick={() => switchTo('signin')}>Sign in</button></>}
           </p>
         </div>
@@ -89,5 +97,35 @@ export default function Login() {
         <p className="muted small welcome-foot">Built by Team 1 · BYU GSCM</p>
       </section>
     </div>
+  )
+}
+
+// Shown after opening a "reset password" email link: the link has already signed this person in,
+// so all that's left is choosing the new password.
+export function NewPassword({ email, onDone }) {
+  const [pw, setPw] = useState({ a: '', b: '' })
+  const [msg, setMsg] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const submit = async e => {
+    e.preventDefault()
+    if (pw.a !== pw.b) { setMsg("The two passwords don't match."); return }
+    setBusy(true); setMsg(null)
+    const { error } = await supabase.auth.updateUser({ password: pw.a })
+    setBusy(false)
+    if (error) setMsg(error.message); else onDone()
+  }
+  return (
+    <div className="auth"><div className="auth-card">
+      <div className="welcome-brand new-pw-brand"><div className="brand-logo">TM</div><span>Textiles Move</span></div>
+      <h1>Choose a new password</h1>
+      <p className="muted">{email ? <>For <b>{email}</b>. </> : null}You'll stay signed in after saving it.</p>
+      <form onSubmit={submit}>
+        <label className="field"><span className="field-label">New password</span><input type="password" autoComplete="new-password" minLength={6} required autoFocus value={pw.a} onChange={e => setPw({ ...pw, a: e.target.value })} placeholder="At least 6 characters" /></label>
+        <label className="field"><span className="field-label">Type it again</span><input type="password" autoComplete="new-password" minLength={6} required value={pw.b} onChange={e => setPw({ ...pw, b: e.target.value })} /></label>
+        {msg && <p className="error-text">{msg}</p>}
+        <button className="btn primary welcome-submit" disabled={busy}>{busy ? 'Saving…' : 'Save password and continue'}</button>
+      </form>
+      <p className="muted small" style={{ marginBottom: 0 }}>Not you? <button type="button" className="link-btn" onClick={() => supabase.auth.signOut()}>Sign out</button></p>
+    </div></div>
   )
 }

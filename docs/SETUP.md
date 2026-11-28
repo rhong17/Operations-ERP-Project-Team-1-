@@ -29,6 +29,12 @@ GitHub repo ──push to main──▶ GitHub Actions ──builds──▶ Git
    Share that code with teammates privately (group chat), not in the GitHub repo — the repo is public.
 4. **Authentication → Sign In / Providers → Email**: turn **off** "Confirm email" so teammates and
    Dr. Wright's test customers can log in right after signing up. (Leave it on if you prefer email confirmation.)
+   **Authentication → URL Configuration**: set **Site URL** to the live site
+   (`https://rhong17.github.io/Operations-ERP-Project-Team-1-/`) and add the same address under **Redirect URLs**.
+   The "Forgot password?" email links back to this address; without it the link goes to `localhost`.
+   Note: Supabase's built-in email sender only delivers to members of the Supabase project and only a few emails
+   an hour. For password resets to reach anyone else, add your own email sender under
+   **Authentication → Emails → SMTP Settings** (e.g. a free Resend or Brevo account).
 5. **Project Settings → API**: copy the **Project URL** and the **anon public** key.
 
 ## 2. Connect the app to the database

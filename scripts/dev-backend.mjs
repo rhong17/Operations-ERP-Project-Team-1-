@@ -33,7 +33,7 @@ async function asUser(uid, fn) {
 const send = (res, code, body, headers = {}) => {
   res.writeHead(code, { 'content-type': 'application/json', ...cors, ...headers }); res.end(body === undefined ? '' : JSON.stringify(body))
 }
-const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS', 'access-control-expose-headers': 'content-range' }
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', 'access-control-expose-headers': 'content-range' }
 const body = req => new Promise(r => { let d = ''; req.on('data', c => (d += c)); req.on('end', () => r(d ? JSON.parse(d) : {})) })
 const ident = s => '"' + s.replace(/"/g, '') + '"'
 
@@ -61,8 +61,22 @@ http.createServer(async (req, res) => {
       const u = (await pool.query('select u.* from auth.users u join auth.dev_passwords p using (email) where u.email=$1 and p.password=$2', [b.email, b.password])).rows[0]
       return u ? send(res, 200, session(u)) : send(res, 400, { error: 'invalid_grant', error_description: 'Invalid login credentials', msg: 'Invalid login credentials' })
     }
+    if (url.pathname === '/auth/v1/recover') {
+      // "Forgot password": Supabase would email a link; here it is printed to the terminal instead
+      const b = await body(req)
+      const u = (await pool.query('select * from auth.users where email=$1', [b.email])).rows[0]
+      if (u) {
+        const s = session(u)
+        console.log(`Password reset link for ${b.email}:\n  ${url.searchParams.get('redirect_to') || 'http://localhost:5173/'}#access_token=${s.access_token}&refresh_token=${s.refresh_token}&expires_in=${s.expires_in}&expires_at=${s.expires_at}&token_type=bearer&type=recovery`)
+      }
+      return send(res, 200, {})                       // same answer whether or not the email exists, like Supabase
+    }
     if (url.pathname === '/auth/v1/user') {
       const u = (await pool.query('select * from auth.users where id=$1', [userFromToken(req.headers.authorization)])).rows[0]
+      if (u && req.method === 'PUT') {                // set a new password
+        const b = await body(req)
+        if (b.password) await pool.query('update auth.dev_passwords set password=$2 where email=$1', [u.email, b.password])
+      }
       return u ? send(res, 200, session(u).user) : send(res, 401, { msg: 'no user' })
     }
     if (url.pathname === '/auth/v1/logout') return send(res, 204)
