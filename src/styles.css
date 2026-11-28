@@ -766,3 +766,32 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .page { padding-left: max(16px, env(safe-area-inset-left)) !important; padding-right: max(16px, env(safe-area-inset-right)) !important; }
 }
 @media print { .tabbar, .pos-bar { display: none !important; } }
+
+/* ---------- Customer portal: product cards, add / stepper, phone order bar ---------- */
+.product.in-cart { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.product-name { line-height: 1.35; }
+.product-price { font-family: var(--font-head); font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.product-avail { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.product-avail > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.product-qty { margin-top: auto; padding-top: 4px; }
+.stepper { display: inline-flex; align-items: center; gap: 10px; }
+.stepper b { min-width: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.order-anchor { scroll-margin-top: 70px; }
+@media (max-width: 600px) {
+  .shop { grid-template-columns: 1fr; gap: 8px; }
+  .product { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name name" "es es" "avail qty" "price qty"; column-gap: 12px; row-gap: 4px; padding: 11px 12px; border-radius: 6px; }
+  .product-name { grid-area: name; font-size: 14px; }
+  .product .es { grid-area: es; }
+  .product-avail { grid-area: avail; font-size: 12px; gap: 2px; margin-top: 4px; }
+  .product-avail .badge { font-size: 10.5px; padding: 1px 6px; }
+  .product-price { grid-area: price; font-size: 17px; margin-top: 2px; }
+  .product-qty { grid-area: qty; align-self: end; margin: 0; padding: 0; }
+  .product-qty .btn { padding: 8px 14px; font-size: 14px; }
+  .stepper { gap: 8px; }
+  .stepper .btn { padding: 7px 12px; }
+}
+@media (max-width: 600px) {
+  /* notifications use the full phone width instead of a narrow wrapped box */
+  .toasts { width: calc(100% - 24px); }
+  .toast { width: 100%; justify-content: space-between; font-size: 13.5px; line-height: 1.35; }
+}
