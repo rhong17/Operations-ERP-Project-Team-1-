@@ -98,6 +98,11 @@ export default function POS() {
           <div style={{ marginTop: 12 }}><Btn kind="primary" onClick={checkout} disabled={!lines.length || short.length > 0} busyText="Posting sale…">Complete sale</Btn></div>
         </Card>
       </div>
+      {/* Phones: total + Complete sale stay on screen while scanning (the Total card is far below the cart) */}
+      {lines.length > 0 && <div className="pos-bar">
+        <div><b>{money(t.total)}</b><span className="muted small">{lines.reduce((a, l) => a + l.qty, 0)} items · incl. IGV</span></div>
+        <Btn kind="primary" onClick={checkout} disabled={short.length > 0} busyText="Posting…">Complete sale</Btn>
+      </div>}
       {receipt && <Receipt r={receipt} onClose={() => setReceipt(null)} />}
     </Page>
   )

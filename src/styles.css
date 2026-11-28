@@ -674,3 +674,62 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .tabs::-webkit-scrollbar { display: none; }
 }
 @keyframes fade-in { from { opacity: 0; } }
+
+/* ---------- Phone layout: cards instead of tables, compact headers, POS checkout bar ---------- */
+.pos-bar { display: none; }
+@media (max-width: 600px) {
+  /* Tables become one card per row: first cell is the title, the rest are "label  value" lines.
+     Labels come from the column headings (src/components/CardTables.js). */
+  table.cardify, table.cardify tbody, table.cardify tr, table.cardify td { display: block; width: 100%; }
+  table.cardify { min-width: 0 !important; }
+  table.cardify thead { display: none; }
+  table.cardify tbody tr { position: relative; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
+  table.cardify tbody tr:last-child { margin-bottom: 0; }
+  /* label floats left, the cell's own content (one or several pieces) stays together on the right */
+  table.cardify td { padding: 4px 0 !important; border: 0 !important; text-align: right; white-space: normal; font-size: 13.5px; }
+  table.cardify td::after { content: ''; display: table; clear: both; }
+  table.cardify td::before { content: attr(data-label); float: left; max-width: 50%; margin: 2px 14px 0 0; text-align: left; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; font-family: var(--font-head); line-height: 1.4; }
+  table.cardify td[data-label=""]::before { display: none; }
+  table.cardify td:empty { display: none; }
+  table.cardify td:first-child { display: block; text-align: left; font-weight: 600; font-size: 14.5px; padding: 0 30px 7px 0 !important; margin-bottom: 4px; border-bottom: 1px solid var(--soft) !important; }
+  table.cardify td:first-child::before { display: none; }
+  table.cardify td input, table.cardify td select { max-width: 130px; }
+  /* a lone ✕ / remove button sits in the card's corner instead of taking a whole line */
+  table.cardify td:last-child:has(> .icon-btn:only-child) { position: absolute; top: 4px; right: 2px; width: auto; padding: 0 !important; }
+  table.cardify td.chev { position: absolute; top: 9px; right: 12px; width: auto; padding: 0 !important; font-size: 18px; color: var(--muted); }
+  table.cardify tr.click:hover td { background: none; }
+  table.cardify tr.click:active { background: var(--hover); }
+  table.cardify tr.total td:first-child { border-bottom: 0 !important; padding-bottom: 0 !important; }
+  .tbl-wrap:has(> table.cardify) { overflow: visible; background: none; }
+  .card:has(> .tbl-wrap > table.cardify:only-child), .card:has(> table.cardify:only-child) { background: none; border: 0; padding: 0; box-shadow: none; }
+
+  /* Compact page header: smaller title, one-line subtitle, round ⓘ in the corner */
+  .page-head { position: relative; margin-bottom: 16px; gap: 10px; }
+  .page-head h1 { font-size: 21px; padding-right: 44px; }
+  .page-head p.muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100vw - 32px); font-size: 13px; }
+  .how-label { display: none; }
+  .how-btn { position: absolute; top: -2px; right: 0; width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; }
+  .page-head > .row:not(:has(> :not(.how-btn))) { display: contents; }
+
+  /* Top bar: just the coloured dot for Live / Connecting */
+  .live-text { display: none; }
+  .live { padding: 0 4px; }
+
+  /* Activity: three numbers in one row, filters two per line */
+  .stats.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .stats.three .stat { padding: 10px; }
+  .stats.three .stat-label { font-size: 9.5px; letter-spacing: .06em; }
+  .stats.three .stat-value { font-size: 20px; }
+  .stats.three .stat-sub { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .act-filters select { flex: 1 1 40% !important; width: auto !important; }
+}
+@media (max-width: 900px) {
+  /* POS: total + Complete sale pinned to the bottom while scanning */
+  .pos-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    background: var(--panel); border-top: 1px solid var(--line-strong); box-shadow: 0 -4px 16px rgba(26, 32, 81, .08);
+    padding: 10px 16px max(10px, env(safe-area-inset-bottom)); }
+  .pos-bar > div { display: flex; flex-direction: column; line-height: 1.25; }
+  .pos-bar b { font-family: var(--font-head); font-size: 20px; font-variant-numeric: tabular-nums; }
+  .pos-bar .btn { padding: 11px 18px; font-size: 15px; }
+  .page:has(.pos-bar) { padding-bottom: 96px; }
+}

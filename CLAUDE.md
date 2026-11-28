@@ -17,6 +17,9 @@ stored data** — never hard-code a total, rate or metric in the UI.
   production metrics, P&L). Pure functions, tested in `scripts/test/calc.test.mjs`.
 - `src/lib/data.jsx` — loads tables, realtime refresh, `call(rpcName, args)` for transactions.
 - `src/pages/*.jsx` — one file per module. `src/components/ui.jsx` — shared UI (Page, Card, Modal, ItemSearch, Barcode…).
+- Phones: every `<table className="tbl">` with a `<thead>` automatically shows as one card per row
+  (`src/components/CardTables.js` + "Phone layout" in `styles.css`). Put the row's identifier (order ID, item
+  name) in the first column, since it becomes the card title. Keep headings short; they become the labels.
 - Hosting: GitHub Pages via `.github/workflows/deploy.yml` on push to `main`. Database/auth: Supabase.
 
 ## Git workflow (required — several teammates work at the same time)

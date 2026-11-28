@@ -39,13 +39,13 @@ export default function Activity() {
         <p><b>This is the multi-user side of the ERP.</b> Everyone signs in with their own login, and every transaction function in the database writes one line here with the user who ran it. Nobody types these lines, and nobody can edit or delete them.</p>
         <p>All logins share one database. When anyone posts a sale, receipt, transfer or work order, every open screen refreshes within about a second. Other staff also get a short <b>Live</b> notice, and the avatars in the top bar show who is signed in right now and which page they're on.</p>
       </>}>
-      <div className="stats">
+      <div className="stats three">
         <Stat label="Transactions today" value={todays.length} sub={todays.length ? `last at ${time(todays[0].at)}` : 'none yet today'} />
         <Stat label="People active today" value={new Set(todays.map(r => r.user_id)).size} sub="made at least one change" />
         <Stat label="Online now" value={online.length} sub={online.map(u => u.name.split(' ')[0]).join(', ') || '—'} />
       </div>
       <Card>
-        <div className="row gap wrap">
+        <div className="row gap wrap act-filters">
           <input placeholder="Search activity…" value={q} onChange={e => setQ(e.target.value)} style={{ flex: '1 1 220px' }} />
           <select value={who} onChange={e => setWho(e.target.value)} style={{ width: 200 }}><option value="">Everyone</option>{people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <select value={area} onChange={e => setArea(e.target.value)} style={{ width: 180 }}><option value="">All areas</option>{Object.entries(AREAS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select>
