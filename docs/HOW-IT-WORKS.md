@@ -63,3 +63,6 @@ work order and the black jersey, rib and labels show the dependent requirements.
 * **MRP:** explain the grid row by row with the kit example (level 0 → level 1 → level 2).
 * **Likely "change an input" asks:** ordering cost or holding % (Settings → EOQ changes), supplier lead time (expected date, ROP and MRP change), a sales-order quantity (MRP changes), a BOM quantity (WO consumption and cost change).
 * **Wow:** the ripple panel + double-entry journal, explain-the-math popups on Replenishment, real company barcodes printed as labels, customer portal on a phone.
+* **Phone app:** the ERP installs like an app (no app store). iPhone: Safari → Share → *Add to Home Screen*;
+  Android: *Install app* in the menu, or tap **Install the app** in the ERP's side menu / sign-in page. It opens
+  full-screen from a TM icon and is the same live system, so every merged change reaches it automatically.

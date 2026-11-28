@@ -4,6 +4,7 @@ import { supabase, configured } from './lib/supabase.js'
 import { DataProvider, useData } from './lib/data.jsx'
 import { Toasts, RipplePanel, LiveDot, LoadingScreen, OnlineUsers } from './components/ui.jsx'
 import { QuickSearch, QuickSearchButton } from './components/QuickSearch.jsx'
+import { InstallApp } from './components/InstallApp.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import POS from './pages/POS.jsx'
 import SalesOrders from './pages/SalesOrders.jsx'
@@ -105,8 +106,10 @@ function Shell({ profile }) {
           <NavLink to="/" end>Shop & pickup</NavLink>
           <NavLink to="/orders">My orders</NavLink>
         </>}
+        <InstallApp className="side-install" />
         <div className="side-foot">Built by Team 1 · BYU GSCM</div>
       </aside>
+      {menu && <div className="side-backdrop" onClick={() => setMenu(false)} aria-hidden="true" />}
       <div className="main">
         <header className="topbar">
           <button className="btn small menu-btn" onClick={() => setMenu(!menu)}>☰ Menu</button>

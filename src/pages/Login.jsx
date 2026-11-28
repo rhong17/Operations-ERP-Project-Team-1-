@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase.js'
+import { InstallApp } from '../components/InstallApp.jsx'
 
 // Photos: free to use under the Unsplash License (https://unsplash.com/license), loaded from Unsplash's CDN.
 const img = (id, w) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`
@@ -84,6 +85,7 @@ export default function Login() {
               : <>Already have an account? <button type="button" className="link-btn" onClick={() => switchTo('signin')}>Sign in</button></>}
           </p>
         </div>
+        <InstallApp className="welcome-install" />
         <p className="muted small welcome-foot">Built by Team 1 · BYU GSCM</p>
       </section>
     </div>
