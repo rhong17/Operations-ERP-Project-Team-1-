@@ -1,6 +1,5 @@
 // Shared building blocks used by every page.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import JsBarcode from 'jsbarcode'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useData } from '../lib/data.jsx'
 import { money, qtyFmt, dt } from '../lib/calc.js'
@@ -433,9 +432,15 @@ export function CameraScanner({ onResult, onClose, continuous = false, title = '
 export function Barcode({ value, height = 44, width = 1.6, fontSize = 12 }) {
   const ref = useRef()
   useEffect(() => {
+    let stop = false
+    // The barcode library loads the first time a barcode is drawn (keeps it out of the app's first download).
     // Margin = the blank "quiet zone" scanners need on each side (Code 128 standard: 10 bar widths).
     // Without it, phone cameras (especially iPhone / Safari) often fail when the label sits on a dark shirt.
-    try { JsBarcode(ref.current, value, { format: 'CODE128', height, width, fontSize, margin: Math.ceil(width * 11), background: '#ffffff' }) } catch { /* invalid */ }
+    import('jsbarcode').then(({ default: JsBarcode }) => {
+      if (stop || !ref.current) return
+      try { JsBarcode(ref.current, value, { format: 'CODE128', height, width, fontSize, margin: Math.ceil(width * 11), background: '#ffffff' }) } catch { /* invalid */ }
+    })
+    return () => { stop = true }
   }, [value, height, width, fontSize])
   return <svg ref={ref} className="barcode" />
 }

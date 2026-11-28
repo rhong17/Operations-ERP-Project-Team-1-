@@ -1,4 +1,4 @@
-import { Component, useEffect, useState } from 'react'
+import { Component, Suspense, lazy, useEffect, useState } from 'react'
 import { HashRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { supabase, configured } from './lib/supabase.js'
 import { DataProvider, useData } from './lib/data.jsx'
@@ -6,24 +6,26 @@ import { Toasts, RipplePanel, LiveDot, LoadingScreen, OnlineUsers, Icon } from '
 import { QuickSearch, QuickSearchButton } from './components/QuickSearch.jsx'
 import { InstallApp } from './components/InstallApp.jsx'
 import { useCardTables } from './components/CardTables.js'
-import Dashboard from './pages/Dashboard.jsx'
-import POS from './pages/POS.jsx'
-import SalesOrders from './pages/SalesOrders.jsx'
-import Returns from './pages/Returns.jsx'
-import Inventory from './pages/Inventory.jsx'
-import Production from './pages/Production.jsx'
-import Purchasing from './pages/Purchasing.jsx'
-import MRP from './pages/MRP.jsx'
-import Finance from './pages/Finance.jsx'
-import Reports from './pages/Reports.jsx'
-import Journal from './pages/Journal.jsx'
-import Items from './pages/Items.jsx'
-import Customers from './pages/Customers.jsx'
-import Settings from './pages/Settings.jsx'
-import About from './pages/About.jsx'
-import Portal from './pages/Portal.jsx'
-import Activity from './pages/Activity.jsx'
 import Login from './pages/Login.jsx'
+
+// Pages load on demand: the first screen appears sooner, especially on phones. Once the app is up,
+// the rest download in the background (idle time), so moving between pages stays instant.
+const PAGES = {
+  Dashboard: () => import('./pages/Dashboard.jsx'), POS: () => import('./pages/POS.jsx'), SalesOrders: () => import('./pages/SalesOrders.jsx'),
+  Returns: () => import('./pages/Returns.jsx'), Inventory: () => import('./pages/Inventory.jsx'), Production: () => import('./pages/Production.jsx'),
+  Purchasing: () => import('./pages/Purchasing.jsx'), MRP: () => import('./pages/MRP.jsx'), Finance: () => import('./pages/Finance.jsx'),
+  Reports: () => import('./pages/Reports.jsx'), Journal: () => import('./pages/Journal.jsx'), Items: () => import('./pages/Items.jsx'),
+  Customers: () => import('./pages/Customers.jsx'), Settings: () => import('./pages/Settings.jsx'), About: () => import('./pages/About.jsx'),
+  Portal: () => import('./pages/Portal.jsx'), Activity: () => import('./pages/Activity.jsx'),
+}
+const { Dashboard, POS, SalesOrders, Returns, Inventory, Production, Purchasing, MRP, Finance, Reports, Journal, Items, Customers, Settings, About, Portal, Activity } =
+  Object.fromEntries(Object.entries(PAGES).map(([k, f]) => [k, lazy(f)]))
+PAGES.Dashboard(); PAGES.Portal()   // the landing pages (staff / customers) start downloading alongside the data
+function preloadPages() {
+  const run = () => Object.values(PAGES).forEach(f => f().catch(() => {}))
+  if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 4000 }); else setTimeout(run, 2000)
+}
+const PageLoading = () => <div className="page" aria-busy="true"><div className="skel skel-title" /><div className="skel-stats"><div className="skel" /><div className="skel" /></div></div>
 
 export default function App() {
   const [session, setSession] = useState(undefined)
@@ -100,6 +102,7 @@ function Shell({ profile }) {
   const [menu, setMenu] = useState(false)
   const loc = useLocation()
   useCardTables()
+  useEffect(() => { if (db) preloadPages() }, [!!db]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setMenu(false); setRipple(null) }, [loc.pathname, setRipple])
   if (error && !db) return <div className="auth"><div className="auth-card"><h1>Can't load data</h1><p className="error-text">{error}</p><p>If this is a new Supabase project, run the three SQL files first (see <b>docs/SETUP.md</b>).</p><button className="btn" onClick={() => supabase.auth.signOut()}>Sign out</button></div></div>
   if (!db) return <LoadingScreen />
@@ -142,7 +145,7 @@ function Shell({ profile }) {
           <button className="btn small" onClick={() => supabase.auth.signOut()}>Sign out</button>
         </header>
         {isStaff && <QuickSearch pages={STAFF_PAGES} />}
-        <PageGuard key={loc.pathname}>
+        <PageGuard key={loc.pathname}><Suspense fallback={<PageLoading />}>
         {isStaff ? (
           <Routes>
             <Route path="/" element={<Dashboard />} />
@@ -171,7 +174,7 @@ function Shell({ profile }) {
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         )}
-        </PageGuard>
+        </Suspense></PageGuard>
       </div>
       <TabBar tabs={isStaff ? STAFF_TABS : CUSTOMER_TABS} menu={menu} setMenu={setMenu} />
       <Toasts />

@@ -67,16 +67,24 @@ export function DataProvider({ profile, children }) {
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), tone === 'error' ? 9000 : to ? 7000 : 4500)
   }, [])
 
-  const reload = useCallback(async () => {
+  // Load some or all tables. Each request gets a sequence number so a slow, older response can never
+  // overwrite a table with data that is staler than what is already on screen.
+  const seq = useRef(0), applied = useRef({})
+  const load = useCallback(async only => {
+    const all = isStaff ? STAFF_TABLES : CUSTOMER_TABLES
+    const tables = only ? all.filter(t => only.has(t)) : all
+    const stamp = ++seq.current
     try {
-      const tables = isStaff ? STAFF_TABLES : CUSTOMER_TABLES
       const results = await Promise.all(tables.map(fetchAll))
-      const next = Object.fromEntries(tables.map((t, i) => [t, results[i]]))
+      const fresh = {}
+      tables.forEach((t, i) => { if (stamp > (applied.current[t] || 0)) { applied.current[t] = stamp; fresh[t] = results[i] } })
       // Show English names everywhere; keep the company's original Spanish name as name_es
-      for (const t of ['items', 'locations']) for (const r of next[t] || []) { r.name_es = r.name; r.name = r.name_en || r.name }
-      setDb(next); setVersion(v => v + 1); setLastSync(new Date()); setError(null)
-    } catch (e) { setError(e.message) }
+      for (const t of ['items', 'locations']) for (const r of fresh[t] || []) { r.name_es = r.name; r.name = r.name_en || r.name }
+      setDb(prev => (only && prev ? { ...prev, ...fresh } : { ...(prev || {}), ...fresh }))
+      setVersion(v => v + 1); setLastSync(new Date()); setError(null)
+    } catch (e) { if (!only) setError(e.message) }
   }, [isStaff])
+  const reload = useCallback(() => load(null), [load])
 
   // A teammate's transaction (a new activity line by someone else) → short notice on everyone else's screen.
   // Lines that arrive together (e.g. a return plus its exchange sale) become one notice.
@@ -93,19 +101,34 @@ export function DataProvider({ profile, children }) {
     }, 700)
   }, [profile?.id, toast])
 
-  // first load + realtime: any change by anyone triggers a refresh for everyone
+  // first load + realtime: a change by anyone refreshes everyone's screen. Only the tables that changed
+  // are downloaded again (a sale touches ~5 of the 21), collected over 400 ms so one transaction = one refresh.
+  const dirty = useRef(new Set()), otherChanged = useRef(false)
+  const changed = useCallback(table => {
+    if ((isStaff ? STAFF_TABLES : CUSTOMER_TABLES).includes(table)) dirty.current.add(table)
+    else otherChanged.current = true                 // e.g. the journal: not kept in memory, pages re-query on `version`
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      const tables = dirty.current; dirty.current = new Set()
+      if (tables.size) load(tables)
+      else if (otherChanged.current) setVersion(v => v + 1)
+      otherChanged.current = false
+    }, 400)
+  }, [isStaff, load])
   useEffect(() => {
     reload()
+    let connectedBefore = false
     let ch = supabase.channel('erp-live')
-      .on('postgres_changes', { event: '*', schema: 'public' }, () => {
-        clearTimeout(timer.current)
-        timer.current = setTimeout(reload, 400)
-      })
+      .on('postgres_changes', { event: '*', schema: 'public' }, ({ table }) => changed(table))
     if (isStaff) ch = ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity' }, ({ new: row }) => teammateDid(row))
-    ch.subscribe(status => setLive(status === 'SUBSCRIBED'))
-    if (import.meta.env.DEV) window.__teammateDid = teammateDid     // dev only: simulate a teammate's transaction
+    ch.subscribe(status => {
+      setLive(status === 'SUBSCRIBED')
+      // back online after a dropped connection: changes made meanwhile were missed, so load everything once
+      if (status === 'SUBSCRIBED') { if (connectedBefore) reload(); connectedBefore = true }
+    })
+    if (import.meta.env.DEV) { window.__teammateDid = teammateDid; window.__changed = changed }   // dev only: simulate teammates
     return () => { clearTimeout(timer.current); supabase.removeChannel(ch) }
-  }, [reload, isStaff, teammateDid])
+  }, [reload, isStaff, teammateDid, changed])
 
   // Who's online: every staff screen joins a presence channel and says which page it's on.
   const page = useLocation().pathname
