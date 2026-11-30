@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useData } from '../lib/data.jsx'
 import { Page, Card, Field, ItemSearch, LocationSelect, Btn, Empty, Badge, Tabs, CameraScanner, ItemName, Icon } from '../components/ui.jsx'
 import { money, qtyFmt, dt, setting, round, groupBy, sum } from '../lib/calc.js'
@@ -10,8 +11,15 @@ export const OTHER_REASONS = ['Wrong size ordered', 'Changed mind', 'Gift exchan
 export default function Returns() {
   const { db, ix, call } = useData()
   const [tab, setTab] = useState('new')
-  const [saleId, setSaleId] = useState('')
+  const [params, setParams] = useSearchParams()
+  const [saleId, setSaleId] = useState(() => params.get('sale') || '')
   const [cam, setCam] = useState(false)
+  const [scanned, setScanned] = useState(null)   // item scanned when the customer has no receipt
+  useEffect(() => { const s = params.get('sale'); if (s) { setSaleId(s); const n = new URLSearchParams(params); n.delete('sale'); setParams(n, { replace: true }) } }, [params]) // eslint-disable-line react-hooks/exhaustive-deps
+  // sales that contain the scanned item and still have units that can come back
+  const itemSales = useMemo(() => !scanned ? [] : db.sales_lines.filter(l => l.item_id === scanned.id && l.qty_shipped - l.qty_returned > 0)
+    .map(l => ({ l, s: ix.sales.get(l.sale_id) })).filter(x => x.s && x.s.status !== 'cancelled')
+    .sort((a, b) => (b.s.order_date || '').localeCompare(a.s.order_date || '')).slice(0, 12), [scanned, db.sales_lines, ix])
   const sale = ix.sales.get(saleId.trim())
   const igv = setting(db, 'igv_rate', 0.18)
   const [rows, setRows] = useState({})       // sale_line_id -> {qty, reason, to}
@@ -41,7 +49,7 @@ export default function Returns() {
   return (
     <Page title="Returns & Exchanges" subtitle="Bring goods back into inventory and reverse revenue and cost"
       how={<>
-        <p>Find the original sale (type or scan the ticket number), choose what comes back and a <b>reason code</b> for each item.</p>
+        <p>Find the original sale (type or scan the ticket number), choose what comes back and a <b>reason code</b> for each item. <b>No receipt?</b> Scan the item's own barcode to list the sales it was sold on.</p>
         <ul>
           <li><b>Resellable</b> reasons (wrong size, changed mind) put the units back into sellable stock at the location you choose.</li>
           <li><b>Quality failures</b> (seam failure, fabric defect…) go to the <b>Quality Hold</b> location, so they can't be sold until someone reworks or scraps them (see the Quality Hold tab). The reason codes feed the quality report.</li>
@@ -57,7 +65,17 @@ export default function Returns() {
             <datalist id="recent-sales">{recentSales.map(s => <option key={s.id} value={s.id}>{ix.customers.get(s.customer_id)?.name} · {dt(s.order_date)}</option>)}</datalist>
             <button className="btn" onClick={() => setCam(true)}><Icon name="camera" /> Scan ticket</button>
             {sale && <span className="muted">{ix.customers.get(sale.customer_id)?.name} · {dt(sale.order_date)} · {ix.locations.get(sale.location_id)?.name}</span>}
-            {saleId && !sale && <span className="error-text">Not found</span>}
+            {saleId && !sale && <span className="error-text">Not found{ix.items && [...ix.items.values()].some(i => i.ean === saleId.trim()) ? ' — that is an item barcode; use "No receipt? Scan the item" below' : ''}</span>}
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <div className="muted small" style={{ marginBottom: 4 }}>No receipt? Scan the item</div>
+            <ItemSearch filter={i => i.item_type !== 'Component'} onPick={setScanned} placeholder="Scan the returned item's barcode…" />
+            {scanned && (itemSales.length === 0 ? <p className="muted">No returnable sales of <ItemName item={scanned} />.</p> :
+              <table className="tbl compact" style={{ marginTop: 8 }}><thead><tr><th>Sale</th><th>Date</th><th>Customer</th><th className="num">Can return</th><th></th></tr></thead><tbody>
+                {itemSales.map(({ l, s }) => <tr key={l.id}><td>{s.id}</td><td className="nowrap">{dt(s.order_date)}</td><td>{ix.customers.get(s.customer_id)?.name}</td>
+                  <td className="num">{qtyFmt(l.qty_shipped - l.qty_returned)}</td>
+                  <td><Btn small onClick={() => { setSaleId(s.id); setRows({ [l.id]: { qty: 1 } }); setExch([]) }}>Use this sale</Btn></td></tr>)}
+              </tbody></table>)}
           </div>
         </Card>
         {sale && <>
