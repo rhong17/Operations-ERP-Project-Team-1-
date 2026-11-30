@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useData } from '../lib/data.jsx'
 import { Page, Card, Badge, Empty, Modal, ItemName, Icon } from '../components/ui.jsx'
 import { runMRP, num, dfmt, dshort, qtyFmt, todayLima, addDays, effQty } from '../lib/calc.js'
@@ -10,6 +10,9 @@ const ROWS = [
   ['net', 'Net Requirements'], ['por', 'Planned Order Receipts'], ['pol', 'Planned Order Releases'],
 ]
 
+// Which items are expanded, remembered in this browser tab until sign-out (App.jsx clears it)
+const loadOpen = () => { try { return JSON.parse(sessionStorage.getItem('mrpOpen')) || {} } catch { return {} } }
+
 export default function MRP() {
   const { db, ix } = useData()
   const [weeks, setWeeks] = useState(4)
@@ -18,13 +21,13 @@ export default function MRP() {
   const [po, setPo] = useState(null)
   const [wo, setWo] = useState(null)
   const [bom, setBom] = useState(null)
-  const [openIds, setOpenIds] = useState({})     // id → true/false once someone clicks; otherwise items that need an order start open
+  const [openIds, setOpenIds] = useState(loadOpen)     // id → true when expanded; everything starts closed
+  useEffect(() => { try { sessionStorage.setItem('mrpOpen', JSON.stringify(openIds)) } catch { /* not saved */ } }, [openIds])
   const mrp = useMemo(() => runMRP(db, ix, { today: todayLima(), weeks }), [db, ix, weeks])
   const records = mrp.records.filter(r => (show === 'all' || r.gross.some(x => x > 0) || r.sched.some(x => x > 0) || r.pastDueRelease > 0)
     && (!focus || r.item.id === focus || (ix.bomBy.get(focus) || []).some(b => b.component_id === r.item.id)))
   const levels = [...new Set(records.map(r => r.level))].sort()
-  const needsOrder = r => r.pol.some(x => x > 0) || r.pastDueRelease > 0
-  const isOpen = r => openIds[r.item.id] ?? needsOrder(r)
+  const isOpen = r => !!openIds[r.item.id]
   const setAll = v => setOpenIds(Object.fromEntries(records.map(r => [r.item.id, v])))
   const fmt = (r, v) => (v ? num(v, r.item.uom === 'unit' || r.item.uom === 'pack' ? 0 : 2) : '')
 
@@ -34,7 +37,7 @@ export default function MRP() {
         <p><b>MRP answers: what do we need to buy or make, how much, and when must we order it?</b> It starts from the <b>master production schedule</b> — the parent quantities on confirmed sales orders (Order Placed), placed in the week they are requested — then works down each bill of materials.</p>
         <p>Each item gets the record from class: <code>Net req. = Gross req. − Scheduled receipts − Projected on hand (prior week)</code>; a planned order covers the net requirement (<b>L4L</b> = exactly the net amount, <b>FOQ</b> = multiples of a fixed lot); it is <b>released</b> earlier by the item's lead time (days ÷ 7, rounded up to weeks). A parent's <b>planned order releases × quantity per</b> (incl. scrap allowance) become its components' <b>gross requirements</b> — that's dependent demand. Items are processed by level so each parent is planned before its components (the 3-pack kit is level 0, the tees inside it level 1, fabric level 2).</p>
         <p><b>Scheduled receipts</b> = open purchase orders (by expected date) and open work orders (by due date). Anything requested before this week counts in week 1. A release that would fall before week 1 is <b className="neg">past due</b>: the order-by date has already passed, so expedite it.</p>
-        <p>Items that need a planned order start <b>open</b>; items already covered by stock and open orders start collapsed with a one-line status. Click any item (or <b>Expand all</b>) to see its full record.</p>
+        <p>Every item starts <b>closed</b> with a one-line status. Click any item (or <b>Expand all</b>) to see its full record; what you open stays open when you come back to this page, until you sign out.</p>
       </>}>
       <Card>
         <div className="row gap wrap">

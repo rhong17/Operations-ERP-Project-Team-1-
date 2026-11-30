@@ -35,7 +35,7 @@ export default function App() {
   useEffect(() => {
     if (!configured) return
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => { setSession(s); if (e === 'PASSWORD_RECOVERY') setRecovering(true) })
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => { setSession(s); if (e === 'SIGNED_OUT') { try { sessionStorage.removeItem('mrpOpen') } catch { /* ignore */ } } if (e === 'PASSWORD_RECOVERY') setRecovering(true) })
     return () => sub.subscription.unsubscribe()
   }, [])
 
