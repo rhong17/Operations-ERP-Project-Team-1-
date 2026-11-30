@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useData } from '../lib/data.jsx'
-import { Page, Card, Field, ItemSearch, LocationSelect, Btn, Empty, Badge, Tabs, Barcode, userName, ItemName, Icon } from '../components/ui.jsx'
+import { Link } from 'react-router-dom'
+import { Page, Card, Field, ItemSearch, LocationSelect, Btn, Empty, Badge, Tabs, Barcode, userName, ItemName, Icon, Stat } from '../components/ui.jsx'
 import { money, qtyFmt, dt, dfmt, etaFor, onOrder, todayLima, inventoryPolicy, num, allocations } from '../lib/calc.js'
 
 export const ADJ_REASONS = ['Cycle count', 'Damaged', 'Lost / stolen', 'Found', 'Sample / display', 'Data correction', 'Scrap from quality hold']
@@ -19,11 +20,13 @@ export default function Inventory() {
           <li><b>Adjust / cycle count</b> corrects the system to what is physically there. A <b>reason code</b> is required; the difference × average cost goes to the <i>Inventory Adjustments</i> expense.</li>
           <li><b>Committed vs. available:</b> open sales orders reserve (allocate) stock first-come, first-served by requested date. <i>Available</i> = usable on hand − committed, so a later order shows short instead of double-counting the same units.</li>
           <li><b>Backorders</b> are confirmed sales-order quantities we can't ship yet. The estimated available date comes from the earliest open PO / work order, otherwise today + the supplier's or workshop's lead time.</li>
+          <li><b>Scan item lookup:</b> every item has its own unique barcode. Scan it (USB scanner, phone camera or type the number + Enter) to see that item's stock by location, open orders, incoming supply, sales and returns.</li>
           <li>Cost method: <b>weighted average</b> — each receipt blends its cost into the item's average.</li>
         </ul>
       </>}>
-      <Tabs value={tab} onChange={setTab} tabs={[['onhand', 'On hand'], ['scan', 'Scan to receive / adjust'], ['transfer', 'Transfer'], ['adjust', 'Adjust / cycle count'], ['backorders', 'Backorders'], ['moves', 'Movement history'], ['labels', 'Barcode labels']]} />
+      <Tabs value={tab} onChange={setTab} tabs={[['onhand', 'On hand'], ['lookup', 'Scan item lookup'], ['scan', 'Scan to receive / adjust'], ['transfer', 'Transfer'], ['adjust', 'Adjust / cycle count'], ['backorders', 'Backorders'], ['moves', 'Movement history'], ['labels', 'Barcode labels']]} />
       {tab === 'onhand' && <OnHand />}
+      {tab === 'lookup' && <ItemLookup />}
       {tab === 'scan' && <Scan />}
       {tab === 'transfer' && <Transfer />}
       {tab === 'adjust' && <Adjust />}
@@ -220,5 +223,75 @@ function Labels() {
     </Card>
     <div className="labels">{labels.map((i, k) => (
       <div className="label" key={k}><div className="lname">{i.name}</div><div className="lsub">{i.name_es}</div><Barcode value={i.ean} /><div className="lsub">{i.variant_sku || i.sku || i.id}{i.sale_price ? ` · S/ ${Number(i.sale_price).toFixed(2)}` : ''}</div></div>))}</div>
+  </>
+}
+
+// "Scan item lookup": scan one item's barcode and see everything about it — stock, orders, incoming, sales, returns.
+export function ItemLookup() {
+  const { db, ix } = useData()
+  const [item, setItem] = useState(null)
+  const it = item ? ix.items.get(item.id) || item : null
+  const info = useMemo(() => {
+    if (!it) return null
+    const id = it.id
+    const locs = [...db.locations].sort((a, b) => a.sort - b.sort).map(l => ({ l, qty: ix.onHand(id, l.id) })).filter(r => r.qty)
+    const qhQty = locs.filter(r => ix.qh.has(r.l.id)).reduce((a, r) => a + r.qty, 0)
+    const lines = db.sales_lines.filter(l => l.item_id === id).map(l => ({ ...l, sale: ix.sales.get(l.sale_id) })).filter(l => l.sale && l.sale.status !== 'cancelled')
+    const openOrders = lines.filter(l => l.sale.kind === 'SO' && l.sale.status === 'placed' && l.qty - l.qty_shipped > 0)
+    const committed = openOrders.reduce((a, l) => a + (l.qty - l.qty_shipped), 0)
+    const incoming = onOrder(db, ix).get(id) || []
+    const sold = lines.filter(l => l.qty_shipped > 0).sort((a, b) => (b.sale.order_date || '').localeCompare(a.sale.order_date || ''))
+    const rets = db.return_lines.filter(r => r.item_id === id).map(r => ({ ...r, ret: db.returns.find(x => x.id === r.return_id) }))
+      .sort((a, b) => (b.ret?.at || '').localeCompare(a.ret?.at || ''))
+    return { locs, qhQty, openOrders, committed, incoming, sold, rets, onHand: ix.onHand(id),
+      unitsSold: sold.reduce((a, l) => a + Number(l.qty_shipped), 0), unitsReturned: rets.reduce((a, r) => a + Number(r.qty), 0) }
+  }, [it, db, ix])
+
+  return <>
+    <Card title="1 · Scan any item">
+      <p className="muted">Each item has its own unique barcode. Scan the label (USB scanner or the Camera button), or type the barcode number and press Enter.</p>
+      <ItemSearch autoFocus onPick={setItem} placeholder="Scan an item barcode…" />
+    </Card>
+    {!it && <Empty icon="scan" title="No item scanned yet">Print labels from the <b>Barcode labels</b> tab, then scan one here.</Empty>}
+    {it && info && <>
+      <Card title={<><ItemName item={it} /> <span className="muted small">· {it.id}</span></>}>
+        <div className="row gap wrap" style={{ alignItems: 'center' }}>
+          <Barcode value={it.ean} />
+          <div className="muted small">Barcode <b className="mono">{it.ean}</b><br />SKU {it.variant_sku || it.sku || '—'} · {it.item_type}</div>
+        </div>
+      </Card>
+      <div className="stats">
+        <Stat label="On hand (usable)" value={qtyFmt(info.onHand, it.uom)} sub={info.qhQty ? `+ ${qtyFmt(info.qhQty)} in Quality Hold` : 'all locations'} />
+        <Stat label="Committed to open orders" value={qtyFmt(info.committed, it.uom)} sub={`${info.openOrders.length} open order line(s)`} />
+        <Stat label="Available" value={qtyFmt(info.onHand - info.committed, it.uom)} tone={info.onHand - info.committed < 0 ? 'bad' : ''} sub="on hand − committed" />
+        <Stat label="On order / in production" value={qtyFmt(info.incoming.reduce((a, x) => a + x.qty, 0), it.uom)} sub={`${info.incoming.length} PO / work order(s)`} />
+        <Stat label="Sold" value={qtyFmt(info.unitsSold, it.uom)} sub={`${info.sold.length} sale(s)`} />
+        <Stat label="Returned" value={qtyFmt(info.unitsReturned, it.uom)} tone={info.unitsReturned ? 'warn' : ''} sub={`${info.rets.length} return line(s)`} />
+      </div>
+      <Card title="Stock by location">
+        {info.locs.length === 0 ? <Empty icon="box">None in stock anywhere.</Empty> : <table className="tbl compact"><thead><tr><th>Location</th><th className="num">Qty</th></tr></thead><tbody>
+          {info.locs.map(r => <tr key={r.l.id}><td>{r.l.name} {ix.qh.has(r.l.id) && <Badge tone="red">Quality Hold</Badge>}</td><td className="num">{qtyFmt(r.qty, it.uom)}</td></tr>)}</tbody></table>}
+      </Card>
+      <Card title="Open sales orders for this item">
+        {info.openOrders.length === 0 ? <Empty icon="check">No open orders waiting for this item.</Empty> : <table className="tbl compact"><thead><tr><th>Order</th><th>Customer</th><th>Requested</th><th className="num">Ordered</th><th className="num">Shipped</th><th className="num">Still to ship</th></tr></thead><tbody>
+          {info.openOrders.map(l => <tr key={l.id}><td><Link to={`/sales?open=${l.sale_id}`}>{l.sale_id}</Link></td><td>{ix.customers.get(l.sale.customer_id)?.name}</td><td>{l.sale.requested_date ? dfmt(l.sale.requested_date) : '—'}</td>
+            <td className="num">{qtyFmt(l.qty)}</td><td className="num">{qtyFmt(l.qty_shipped)}</td><td className="num"><b>{qtyFmt(l.qty - l.qty_shipped)}</b></td></tr>)}</tbody></table>}
+      </Card>
+      <Card title="Incoming (purchase orders and work orders)">
+        {info.incoming.length === 0 ? <Empty icon="truck">Nothing on order.</Empty> : <table className="tbl compact"><thead><tr><th>Document</th><th>Expected</th><th className="num">Qty</th></tr></thead><tbody>
+          {info.incoming.map((x, k) => <tr key={k}><td>{x.doc}</td><td>{x.date ? dfmt(x.date) : '—'}</td><td className="num">{qtyFmt(x.qty, it.uom)}</td></tr>)}</tbody></table>}
+      </Card>
+      <Card title="Sales of this item (start a return from here)">
+        {info.sold.length === 0 ? <Empty icon="inbox">Not sold yet.</Empty> : <table className="tbl compact"><thead><tr><th>Sale</th><th>Date</th><th>Customer</th><th className="num">Shipped</th><th className="num">Returned</th><th className="num">Can return</th><th></th></tr></thead><tbody>
+          {info.sold.slice(0, 25).map(l => { const can = l.qty_shipped - l.qty_returned; return <tr key={l.id}><td>{l.sale_id}</td><td className="nowrap">{dt(l.sale.order_date)}</td><td>{ix.customers.get(l.sale.customer_id)?.name}</td>
+            <td className="num">{qtyFmt(l.qty_shipped)}</td><td className="num">{qtyFmt(l.qty_returned)}</td><td className="num">{qtyFmt(can)}</td>
+            <td>{can > 0 && <Link className="btn small" to={`/returns?sale=${l.sale_id}`}>Return</Link>}</td></tr> })}</tbody></table>}
+      </Card>
+      <Card title="Return history for this item">
+        {info.rets.length === 0 ? <Empty icon="inbox">No returns of this item.</Empty> : <table className="tbl compact"><thead><tr><th>Return</th><th>When</th><th>Original sale</th><th>Reason</th><th>Condition</th><th className="num">Qty</th></tr></thead><tbody>
+          {info.rets.map(r => <tr key={r.id}><td>{r.return_id}</td><td className="nowrap">{dt(r.ret?.at)}</td><td>{r.ret?.sale_id}</td><td>{r.reason}</td>
+            <td>{r.condition === 'defective' ? <Badge tone="red">defective</Badge> : <Badge>resellable</Badge>}</td><td className="num">{qtyFmt(r.qty)}</td></tr>)}</tbody></table>}
+      </Card>
+    </>}
   </>
 }
