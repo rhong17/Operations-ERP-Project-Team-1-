@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useData, docLink } from '../lib/data.jsx'
 import { Page, Card, Badge, Empty, Stat, Avatar, userName } from '../components/ui.jsx'
-import { limaDate, todayLima, dfmt, TZ } from '../lib/calc.js'
+import { dfmt } from '../lib/calc.js'
 
 // What each kind of activity line is about (the database writes the kind with each line)
 export const AREAS = {
@@ -10,7 +10,10 @@ export const AREAS = {
   inventory: ['Inventory', 'grey'], purchasing: ['Purchasing', 'brand'], production: ['Production', 'brand'],
   master: ['Master data', 'grey'], admin: ['Admin', 'red'],
 }
-const time = ts => new Date(ts).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' })
+// This log is read by the team in Utah, so it shows Mountain time. Business dates elsewhere stay in Lima time.
+const LOG_TZ = 'America/Denver'
+const time = ts => new Date(ts).toLocaleTimeString('en-US', { timeZone: LOG_TZ, hour: 'numeric', minute: '2-digit' })
+const logDate = (ts = new Date()) => new Date(ts).toLocaleDateString('en-CA', { timeZone: LOG_TZ })
 
 // Multi-user audit trail: every transaction anyone makes, who made it and when, updated live.
 export default function Activity() {
@@ -28,13 +31,13 @@ export default function Activity() {
   const people = useMemo(() => [...new Set(rows.map(r => r.user_id).filter(Boolean))].map(id => ({ id, name: name(id) })).sort((a, b) => a.name.localeCompare(b.name)), [rows, db.profiles])
   const shown = rows.filter(r => (!who || r.user_id === who) && (!area || r.kind === area) &&
     (!q || `${name(r.user_id)} ${r.summary} ${r.doc_id || ''}`.toLowerCase().includes(q.toLowerCase())))
-  const today = todayLima()
-  const todays = rows.filter(r => limaDate(r.at) === today)
+  const today = logDate()
+  const todays = rows.filter(r => logDate(r.at) === today)
   const days = []
-  for (const r of shown) { const d = limaDate(r.at); if (!days.length || days[days.length - 1][0] !== d) days.push([d, []]); days[days.length - 1][1].push(r) }
+  for (const r of shown) { const d = logDate(r.at); if (!days.length || days[days.length - 1][0] !== d) days.push([d, []]); days[days.length - 1][1].push(r) }
 
   return (
-    <Page title="Activity" subtitle="Every transaction, who made it and when, live for every user"
+    <Page title="Activity" subtitle="Every transaction, who made it and when (Mountain time), live for every user"
       how={<>
         <p><b>This is the multi-user side of the ERP.</b> Everyone signs in with their own login, and every transaction function in the database writes one line here with the user who ran it. Nobody types these lines, and nobody can edit or delete them.</p>
         <p>All logins share one database. When anyone posts a sale, receipt, transfer or work order, every open screen refreshes within about a second. Other staff also get a short <b>Live</b> notice, and the avatars in the top bar show who is signed in right now and which page they're on.</p>
