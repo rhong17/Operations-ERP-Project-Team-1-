@@ -4,10 +4,10 @@
 // Pure functions (no React, no database) so they are easy to read and test.
 // =====================================================================
 
-export const TZ = 'America/Lima'
+export const TZ = 'America/Denver'
 const DAY = 86400000
 
-// ---------- dates (business dates are Lima dates, yyyy-mm-dd) ----------
+// ---------- dates (business dates are Mountain-time dates, yyyy-mm-dd; the "Lima" in helper names is historical) ----------
 export const limaDate = (ts = new Date()) =>
   new Date(ts).toLocaleDateString('en-CA', { timeZone: TZ })
 export const todayLima = () => limaDate(new Date())
@@ -508,6 +508,15 @@ export const qtyFmt = (n, uom) => num(n, uom === 'kg' ? 2 : uom === 'cone' ? 2 :
 export const dt = ts => ts ? new Date(ts).toLocaleString('en-US', { timeZone: TZ, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—'
 export const dfmt = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '—'
 export const dshort = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '—'
-// datetime-local input <-> timestamp, always in Lima time (UTC-5, no daylight saving)
-export const toLimaInput = ts => ts ? new Date(new Date(ts).getTime() - 5 * 3600000).toISOString().slice(0, 16) : ''
-export const fromLimaInput = s => s ? new Date(s + ':00-05:00').toISOString() : null
+// datetime-local input <-> timestamp, in Mountain time. The offset is looked up for each moment (daylight saving).
+const tzOffset = ms => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit',
+    day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(ms).map(x => [x.type, x.value]))
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000
+}
+export const toLimaInput = ts => { if (!ts) return ''; const ms = new Date(ts).getTime(); return new Date(ms + tzOffset(ms)).toISOString().slice(0, 16) }
+export const fromLimaInput = s => {
+  if (!s) return null
+  const wall = new Date(s + ':00Z').getTime()
+  return new Date(wall - tzOffset(wall - tzOffset(wall))).toISOString()
+}

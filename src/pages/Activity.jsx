@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useData, docLink } from '../lib/data.jsx'
 import { Page, Card, Badge, Empty, Stat, Avatar, userName } from '../components/ui.jsx'
-import { dfmt } from '../lib/calc.js'
+import { limaDate as logDate, dfmt, TZ } from '../lib/calc.js'
 
 // What each kind of activity line is about (the database writes the kind with each line)
 export const AREAS = {
@@ -10,10 +10,7 @@ export const AREAS = {
   inventory: ['Inventory', 'grey'], purchasing: ['Purchasing', 'brand'], production: ['Production', 'brand'],
   master: ['Master data', 'grey'], admin: ['Admin', 'red'],
 }
-// This log is read by the team in Utah, so it shows Mountain time. Business dates elsewhere stay in Lima time.
-const LOG_TZ = 'America/Denver'
-const time = ts => new Date(ts).toLocaleTimeString('en-US', { timeZone: LOG_TZ, hour: 'numeric', minute: '2-digit' })
-const logDate = (ts = new Date()) => new Date(ts).toLocaleDateString('en-CA', { timeZone: LOG_TZ })
+const time = ts => new Date(ts).toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' })
 
 // Multi-user audit trail: every transaction anyone makes, who made it and when, updated live.
 export default function Activity() {

@@ -251,8 +251,8 @@ function Complete({ w, onClose }) {
       <div className="form">
         <Field label="Quantity started"><input value={w.qty_planned} disabled /></Field>
         <Field label="Good units" hint="started − scrap (add scrap lines below)"><input value={good} disabled /></Field>
-        <Field label="Actual start (Lima time)"><input type="datetime-local" value={start} onChange={e => setStart(e.target.value)} /></Field>
-        <Field label="Actual finish (Lima time)"><input type="datetime-local" value={finish} onChange={e => setFinish(e.target.value)} /></Field>
+        <Field label="Actual start (Mountain time)"><input type="datetime-local" value={start} onChange={e => setStart(e.target.value)} /></Field>
+        <Field label="Actual finish (Mountain time)"><input type="datetime-local" value={finish} onChange={e => setFinish(e.target.value)} /></Field>
       </div>
       <h3>Quality issues (scrap and rework, each with a reason code)</h3>
       <table className="tbl lines"><tbody>{issues.map((i, k) => (

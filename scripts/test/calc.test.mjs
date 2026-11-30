@@ -144,3 +144,12 @@ test('Returns are subtracted from sales totals on the return date (matches the P
   assert.equal(onlySaleWeek.reduce((a, r) => a + r.revenue, 0), 54)                  // return falls on the 12th
   assert.equal(salesByPeriod(rows, 'month')[0].orders, 1)                            // a return is not an extra order
 })
+
+test('Mountain time inputs handle standard and daylight time', async () => {
+  const { toLimaInput, fromLimaInput, limaDate } = await import('../../src/lib/calc.js')
+  assert.equal(toLimaInput('2026-12-03T20:30:00Z'), '2026-12-03T13:30')
+  assert.equal(toLimaInput('2026-07-01T20:30:00Z'), '2026-07-01T14:30')
+  for (const t of ['2026-12-03T20:30:00.000Z', '2026-07-01T20:30:00.000Z', '2026-11-01T06:30:00.000Z', '2026-11-01T10:30:00.000Z', '2026-03-08T10:30:00.000Z'])
+    assert.equal(fromLimaInput(toLimaInput(t)), t)
+  assert.equal(limaDate('2026-12-04T06:30:00Z'), '2026-12-03')
+})

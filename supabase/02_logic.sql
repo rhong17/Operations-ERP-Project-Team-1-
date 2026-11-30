@@ -22,6 +22,9 @@ begin
   if not is_staff() then raise exception 'Staff login required for this action'; end if;
 end $$;
 
+-- Today's business date in Mountain time (the server clock is UTC, which rolls over mid-evening in Utah)
+create or replace function _today() returns date language sql stable as $$ select (now() at time zone 'America/Denver')::date $$;
+
 create or replace function _setting(p_key text) returns numeric
 language sql stable security definer set search_path = public as $$
   select value from settings where key = p_key
@@ -229,7 +232,7 @@ begin
   if jsonb_array_length(coalesce(p->'lines','[]')) = 0 then raise exception 'Add at least one item'; end if;
   insert into sales(id, kind, customer_id, location_id, status, channel, order_date, requested_date, notes, created_by)
   values (v_id, 'SO', p_customer, coalesce(nullif(p->>'location_id',''),'LOC03'), 'placed', p_channel, now(),
-          coalesce(nullif(p->>'requested_date','')::date, current_date + 7), p->>'notes', auth.uid());
+          coalesce(nullif(p->>'requested_date','')::date, _today() + 7), p->>'notes', auth.uid());
   for r in select * from jsonb_to_recordset(p->'lines') as x(item_id text, qty numeric, unit_price numeric, discount_pct numeric)
   loop
     if coalesce(r.qty,0) <= 0 then raise exception 'Quantity must be positive'; end if;
@@ -513,7 +516,7 @@ end $$;
 -- Order Sent: expected receipt date = sent date + supplier's quoted lead time
 create or replace function send_po(p_id text, p_date date default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare po purchase_orders%rowtype; v_lt int; v_date date := coalesce(p_date, current_date);
+declare po purchase_orders%rowtype; v_lt int; v_date date := coalesce(p_date, _today());
 begin
   perform _require_staff();
   select * into po from purchase_orders where id = p_id for update;
@@ -537,10 +540,10 @@ begin
   if po.id is null then raise exception 'PO not found'; end if;
   if po.status not in ('sent','partial') then raise exception 'Only sent POs can be received (this one is %)', po.status; end if;
   v_loc := coalesce(nullif(p->>'location_id',''), po.ship_to_location_id);
-  v_date := coalesce(nullif(p->>'received_date','')::date, current_date);
-  if v_date > current_date then raise exception 'Receipt date cannot be in the future'; end if;
+  v_date := coalesce(nullif(p->>'received_date','')::date, _today());
+  if v_date > _today() then raise exception 'Receipt date cannot be in the future'; end if;
   if v_date < po.sent_date then raise exception 'Receipt date cannot be before the PO was sent'; end if;
-  v_at := case when v_date = current_date then now() else v_date + time '12:00' end;
+  v_at := case when v_date = _today() then now() else (v_date + time '12:00') at time zone 'America/Denver' end;
   for r in select * from jsonb_to_recordset(p->'lines') as x(po_line_id bigint, qty numeric) loop
     continue when coalesce(r.qty,0) = 0;
     select * into l from po_lines where id = r.po_line_id and po_id = po.id for update;
@@ -597,7 +600,7 @@ begin
   if p_amount <= 0 or round(p_amount,2) > round(v_billed - v_paid,2) then
     raise exception 'Payment must be between 0 and the open balance (S/ %)', round(v_billed - v_paid,2);
   end if;
-  insert into supplier_payments(po_id, amount, paid_date) values (p_id, round(p_amount,2), coalesce(p_date, current_date));
+  insert into supplier_payments(po_id, amount, paid_date) values (p_id, round(p_amount,2), coalesce(p_date, _today()));
   perform _gl(now(), 'Accounts Payable', p_amount, 0, 'payment', p_id, 'Supplier payment');
   perform _gl(now(), 'Cash', 0, p_amount, 'payment', p_id, 'Supplier payment');
   perform _log('purchasing', p_id, 'paid ' || _money(p_amount) || ' on ' || p_id);
@@ -621,7 +624,7 @@ begin
   if coalesce(v_qty,0) <= 0 or v_qty <> trunc(v_qty) then raise exception 'Quantity must be a whole number above zero'; end if;
   insert into work_orders(id, item_id, qty_planned, location_id, output_location_id, status, due_date, notes)
   values (v_id, v_item.id, v_qty, coalesce(nullif(p->>'location_id',''),'LOC02'), coalesce(nullif(p->>'output_location_id',''),'LOC03'),
-          'planned', coalesce(nullif(p->>'due_date','')::date, current_date + v_item.lead_time_days), p->>'notes');
+          'planned', coalesce(nullif(p->>'due_date','')::date, _today() + v_item.lead_time_days), p->>'notes');
   -- BOM qty x quantity + scrap allowance. Fabric (kg) and thread (cones) can be partial;
   -- countable items (labels, bags, boxes, tees) are rounded UP to whole units.
   insert into wo_components(wo_id, item_id, qty_required)
@@ -631,7 +634,7 @@ begin
     from bom b join items c on c.id = b.component_id
    where b.parent_id = v_item.id;
   perform _log('production', v_id, 'created ' || v_id || ': ' || _n(v_qty) || '× ' || coalesce(v_item.name_en, v_item.name)
-    || ' · due ' || to_char(coalesce(nullif(p->>'due_date','')::date, current_date + v_item.lead_time_days), 'Mon DD'));
+    || ' · due ' || to_char(coalesce(nullif(p->>'due_date','')::date, _today() + v_item.lead_time_days), 'Mon DD'));
   return jsonb_build_object('id', v_id);
 end $$;
 
@@ -852,7 +855,7 @@ end $$;
 
 -- =====================================================================
 -- 9. FINANCIAL REPORTING helpers (computed from the ledger)
--- Dates are business dates in Lima time.
+-- Dates are business dates in Mountain time.
 -- =====================================================================
 create or replace function ledger_totals(p_from date, p_to date)
 returns table(account text, debit numeric, credit numeric)
@@ -861,7 +864,7 @@ begin
   perform _require_staff();
   return query
     select l.account, sum(l.debit), sum(l.credit) from ledger l
-     where (l.at at time zone 'America/Lima')::date between p_from and p_to
+     where (l.at at time zone 'America/Denver')::date between p_from and p_to
      group by l.account;
 end $$;
 
@@ -872,7 +875,7 @@ declare v numeric;
 begin
   perform _require_staff();
   select coalesce(sum(debit - credit),0) into v from ledger
-   where account in ('Inventory','WIP') and (at at time zone 'America/Lima')::date <= p_date;
+   where account in ('Inventory','WIP') and (at at time zone 'America/Denver')::date <= p_date;
   return v;
 end $$;
 
@@ -883,12 +886,12 @@ language plpgsql stable security definer set search_path = public as $$
 begin
   perform _require_staff();
   return query
-    select date_trunc(p_grain, (s.coalesce_at at time zone 'America/Lima'))::date,
+    select date_trunc(p_grain, (s.coalesce_at at time zone 'America/Denver'))::date,
            count(distinct s.id), sum(l.qty_shipped),
            sum(l.qty_shipped * l.unit_price * (1 - l.discount_pct)), sum(l.qty_shipped * coalesce(l.unit_cost,0))
       from (select id, coalesce(fulfilled_at, order_date) coalesce_at from sales where status <> 'cancelled') s
       join sales_lines l on l.sale_id = s.id
-     where (s.coalesce_at at time zone 'America/Lima')::date between p_from and p_to
+     where (s.coalesce_at at time zone 'America/Denver')::date between p_from and p_to
      group by 1 order by 1;
 end $$;
 
