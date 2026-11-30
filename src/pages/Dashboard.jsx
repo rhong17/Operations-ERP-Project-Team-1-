@@ -51,7 +51,7 @@ export default function Dashboard() {
   }, [db, ix, today])
 
   return (
-    <Page title="Dashboard" subtitle={dfmt(today) + ' · Lima'}
+    <Page title="Dashboard" subtitle={dfmt(today) + ' · Mountain time'}
       how={<>
         <p><b>An ERP is one shared database that every department works in.</b> When the store sells a T-shirt, the same transaction lowers stock at that location, records revenue and cost of goods sold, changes reorder suggestions and what MRP tells purchasing to buy — for every user at once. Every number here is computed live from that data.</p>
         <p>How the modules connect: <Link to="/purchasing">Purchasing</Link> (receipts raise stock and accounts payable) → <Link to="/inventory">Inventory</Link> (stock by location) → <Link to="/production">Production</Link> (work orders consume BOM components) → <Link to="/pos">Sales</Link> (stock down, revenue + COGS) → <Link to="/returns">Returns</Link> (reverse them) → <Link to="/mrp">MRP</Link> (what to buy/make, when) → <Link to="/finance">Financials</Link> (P&amp;L, valuation, turnover).</p>

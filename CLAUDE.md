@@ -46,7 +46,7 @@ stored data** — never hard-code a total, rate or metric in the UI.
    via `_gl()` (debits = credits), (d) returns `jsonb` with the document `id`.
 2. **Derived numbers live in `calc.js`** (or a SQL function), never typed into the UI.
 3. Money is Peruvian soles (S/). Retail `sale_price` includes 18% IGV; stored `unit_price` on sales lines is before IGV.
-   Business dates are Lima time (`America/Lima`, UTC-5) — use helpers in `calc.js`.
+   Business dates are Mountain time (`America/Denver`; SQL uses `_today()`) — use helpers in `calc.js`.
    Items and locations have `name` (company's Spanish name) and `name_en` (English). The app swaps them on load:
    in the UI `.name` is English and `.name_es` is the original. Show US$ only as a note via `useUsd()` (rate in settings).
 4. Keep the **"How this works in the ERP"** panel on each page accurate when you change behaviour — the team

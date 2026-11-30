@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useData } from '../lib/data.jsx'
-import { money, qtyFmt, dt } from '../lib/calc.js'
+import { money, qtyFmt, dt, todayLima } from '../lib/calc.js'
 
 // Page header: title, one-line subtitle, actions, and a small "How this works" button.
 // The ERP explanation stays one click away instead of filling the top of every page.
@@ -590,7 +590,7 @@ export function Bars({ rows, format = v => v, height = 180 }) {
 }
 
 export function DateRange({ from, to, onChange, presets = true }) {
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' })
+  const today = todayLima()
   const minus = n => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10) }
   return (
     <div className="row gap wrap daterange">
