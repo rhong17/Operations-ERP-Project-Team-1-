@@ -44,7 +44,14 @@ export default function About() {
             ['10. Reports', '/reports', 'sales by period, top items, low stock, inventory by location, supplier performance'],
             ['11. Customer-facing ERP', '/portal-preview', 'customer login, stock by location, pickup orders'],
             ['12. Multi-user', '/activity', 'one login per person; every screen refreshes within a second when anyone changes data; who\'s online in the top bar, live notices of teammates\' transactions, and an Activity log of who did what'],
-            ['Wow', '/journal', 'transaction "ripple" panel, double-entry journal, explain-the-math popups'],
+            ['Wow: ripple panel', '/pos', 'after a transaction, see every stock move and accounting entry it created'],
+            ['Wow: live teamwork', '/activity', 'who\'s online and on which page, live notices of teammates\' transactions, log of who did what'],
+            ['Wow: phone app', '/pos', 'installs on a phone\'s home screen; the camera scans printed labels'],
+            ['Wow: double-entry journal', '/journal', 'balanced debits and credits behind the P&L, with a trial balance'],
+            ['Wow: explain the math', '/purchasing?tab=replenish', 'popups show how each ROP and EOQ was calculated, with the actual numbers'],
+            ['Wow: available-to-promise', '/inventory', 'open orders reserve stock, so staff and portal customers see only what is free'],
+            ['Wow: plan to action', '/mrp', 'MRP suggestions open a work order or PO, already filled in'],
+            ['Wow: built for Peru', '/purchasing', 'supplier emails drafted in Spanish, Spanish + English item names, soles with US$ notes'],
           ].map(([a, to, b]) => <tr key={a}><td><Link to={to}>{a}</Link></td><td>{b}</td></tr>)}
         </tbody></table>
       </Card>
