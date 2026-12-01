@@ -16,9 +16,9 @@ const PAGES = {
   Purchasing: () => import('./pages/Purchasing.jsx'), MRP: () => import('./pages/MRP.jsx'), Finance: () => import('./pages/Finance.jsx'),
   Reports: () => import('./pages/Reports.jsx'), Journal: () => import('./pages/Journal.jsx'), Items: () => import('./pages/Items.jsx'),
   Customers: () => import('./pages/Customers.jsx'), Settings: () => import('./pages/Settings.jsx'), About: () => import('./pages/About.jsx'),
-  Portal: () => import('./pages/Portal.jsx'), Activity: () => import('./pages/Activity.jsx'),
+  Portal: () => import('./pages/Portal.jsx'), Activity: () => import('./pages/Activity.jsx'), OrderPromise: () => import('./pages/Promise.jsx'),
 }
-const { Dashboard, POS, SalesOrders, Returns, Inventory, Production, Purchasing, MRP, Finance, Reports, Journal, Items, Customers, Settings, About, Portal, Activity } =
+const { Dashboard, POS, SalesOrders, Returns, Inventory, Production, Purchasing, MRP, Finance, Reports, Journal, Items, Customers, Settings, About, Portal, Activity, OrderPromise } =
   Object.fromEntries(Object.entries(PAGES).map(([k, f]) => [k, lazy(f)]))
 PAGES.Dashboard(); PAGES.Portal()   // the landing pages (staff / customers) start downloading alongside the data
 function preloadPages() {
@@ -71,7 +71,7 @@ export default function App() {
 
 const STAFF_NAV = [
   ['Overview', [['/', 'Dashboard'], ['/activity', 'Activity']]],
-  ['Sell', [['/pos', 'Point of Sale'], ['/sales', 'Sales Orders', 'openSO'], ['/returns', 'Returns & Exchanges'], ['/portal-preview', 'Customer Portal']]],
+  ['Sell', [['/pos', 'Point of Sale'], ['/sales', 'Sales Orders', 'openSO'], ['/promise', 'Can We Take It?'], ['/returns', 'Returns & Exchanges'], ['/portal-preview', 'Customer Portal']]],
   ['Make & Stock', [['/inventory', 'Inventory'], ['/production', 'Production Orders', 'openWO'], ['/mrp', 'MRP']]],
   ['Buy', [['/purchasing', 'Purchasing & Suppliers', 'openPO']]],
   ['Analyze', [['/finance', 'Financials'], ['/reports', 'Reports'], ['/journal', 'Accounting Journal']]],
@@ -158,6 +158,7 @@ function Shell({ profile }) {
             <Route path="/inventory" element={<Inventory />} />
             <Route path="/production" element={<Production />} />
             <Route path="/purchasing" element={<Purchasing />} />
+            <Route path="/promise" element={<OrderPromise />} />
             <Route path="/mrp" element={<MRP />} />
             <Route path="/finance" element={<Finance />} />
             <Route path="/reports" element={<Reports />} />

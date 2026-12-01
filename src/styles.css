@@ -801,3 +801,12 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .forgot-link { font-size: 12.5px; font-weight: 600; }
 .new-pw-brand { margin-bottom: 18px; color: var(--brand); }
 .new-pw-brand .brand-logo { background: var(--brand); color: #fff; }
+
+/* ---------- Can we take this order? ---------- */
+.promise { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--accent); padding: 20px 24px; margin-bottom: 18px; }
+.promise.warn { border-left-color: #d89a1c; } .promise.no { border-left-color: var(--red); }
+.promise-head { font-family: var(--font-head); font-size: 30px; font-weight: 800; line-height: 1.15; color: var(--accent-ink); }
+.promise.warn .promise-head { color: var(--amber); } .promise.no .promise-head { color: var(--red); }
+.promise-text { font-size: 16px; margin-top: 8px; }
+.promise-offer { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+@media (max-width: 700px) { .promise { padding: 16px; } .promise-head { font-size: 24px; } }

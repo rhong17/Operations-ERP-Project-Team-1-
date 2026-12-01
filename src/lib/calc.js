@@ -341,6 +341,130 @@ export function runMRP(db, ix, { today = todayLima(), weeks = 4 } = {}) {
   return { weekStarts, horizonEnd, records: ordered, suggestions, today }
 }
 
+// ---------- order promising (capable-to-promise) ----------
+// "Can we deliver qty of this item by this date?" Works down the BOM: stock first, then open POs / WOs,
+// then what we would have to make or buy, each taking its lead time. Stock is pooled over usable locations.
+// Assumes the workshop has capacity for the lead time on the item, and moving stock between sites takes no time.
+export function promiseOrder(db, ix, { itemId, qty, date, price = 0, today = todayLima() }) {
+  const addTo = (m, id, lot) => { if (!m.has(id)) m.set(id, []); m.get(id).push(lot); m.get(id).sort((a, b) => a.date.localeCompare(b.date)) }
+  const copy = st => new Map([...st].map(([k, lots]) => [k, lots.map(l => ({ ...l }))]))
+  const lt = it => Number(it?.lead_time_days) || 0
+  const unitCost = it => Number(it.avg_cost) || Number(it.std_cost) || 0
+  const makes = it => it.make_or_buy === 'Make' && (ix.bomBy.get(it.id) || []).length > 0
+
+  // Make or buy `need` from scratch
+  function create(st, it, need, log) {
+    if (!makes(it)) {
+      const arrives = addDays(today, lt(it))
+      let order = it.uom === 'kg' ? Math.ceil(round(need, 4) * 10 - 1e-9) / 10 : Math.ceil(round(need, 4) - 1e-9)
+      if (it.lot_rule === 'FOQ' && Number(it.lot_qty) > 0) order = Math.ceil(need / Number(it.lot_qty) - 1e-9) * Number(it.lot_qty)
+      if (order - need > 1e-6) addTo(st, it.id, { date: arrives, qty: round(order - need, 4), doc: 'rest of that order' })
+      log?.buys.push({ item: it, need: round(need, 4), qty: order, date: arrives })
+      return { date: arrives, cost: need * unitCost(it) }
+    }
+    const n = Math.ceil(round(need, 4) - 1e-9)
+    let start = today, cost = n * (Number(it.labor_cost) || 0)
+    for (const b of ix.bomBy.get(it.id)) {
+      const c = ix.items.get(b.component_id); if (!c) continue
+      const r = acquire(st, c, woComponentQty(n, b, c.uom), log)
+      if (r.date > start) start = r.date
+      cost += r.cost
+    }
+    const finish = addDays(start, lt(it))
+    log?.makes.push({ item: it, qty: n, start, date: finish })
+    return { date: finish, cost }
+  }
+  // Get `need` units the quickest way and remove them from what's left
+  function acquire(st, it, need, log) {
+    let left = round(need, 4), date = today, cost = 0
+    for (const lot of st.get(it.id) || []) {
+      if (left <= 1e-6) break
+      if (lot.qty <= 1e-6) continue
+      // wait for something already on order only if making / buying it now would not be sooner
+      if (lot.date > today && create(copy(st), it, left, null).date < lot.date) break
+      const take = Math.min(left, lot.qty)
+      lot.qty = round(lot.qty - take, 4); left = round(left - take, 4); cost += take * unitCost(it)
+      if (lot.date > date) date = lot.date
+      log?.uses.push({ item: it, qty: take, date: lot.date, doc: lot.doc })
+    }
+    if (left > 1e-6) { const r = create(st, it, left, log); cost += r.cost; if (r.date > date) date = r.date }
+    return { date, cost }
+  }
+
+  // Starting point: usable stock and open orders. A late PO / WO is assumed to need one more full lead time.
+  const base = new Map(), late = []
+  const restart = (it, d, doc) => { if (d && d >= today) return d; late.push({ doc, item: it }); return addDays(today, lt(it)) }
+  for (const i of db.items || []) { const q = ix.onHand(i.id); if (q > 0) addTo(base, i.id, { date: today, qty: q, doc: 'stock' }) }
+  for (const po of db.purchase_orders || []) {
+    if (!['sent', 'partial'].includes(po.status)) continue
+    for (const l of ix.poLinesBy.get(po.id) || []) {
+      const q = Number(l.qty_ordered) - Number(l.qty_received), it = ix.items.get(l.item_id)
+      if (q > 0 && it) addTo(base, it.id, { date: restart(it, po.expected_date, po.id), qty: q, doc: po.id })
+    }
+  }
+  const level = lowLevelCodes(db)
+  const wos = (db.work_orders || []).filter(w => ['planned', 'in_progress'].includes(w.status) && ix.items.get(w.item_id))
+    .sort((a, b) => (level.get(b.item_id) || 0) - (level.get(a.item_id) || 0) || (a.due_date || '').localeCompare(b.due_date || ''))
+  for (const w of wos) {
+    const it = ix.items.get(w.item_id)
+    let done = restart(it, w.due_date, w.id)
+    if (w.status === 'planned') {        // its materials are spoken for, and it can't finish before they arrive
+      let ready = today
+      for (const c of (db.wo_components || []).filter(c => c.wo_id === w.id)) {
+        const ci = ix.items.get(c.item_id); if (!ci) continue
+        const r = acquire(base, ci, Number(c.qty_required), null); if (r.date > ready) ready = r.date
+      }
+      const f = addDays(ready, lt(it)); if (ready > today && f > done) done = f
+    }
+    addTo(base, it.id, { date: done, qty: Number(w.qty_planned), doc: w.id })
+  }
+
+  const open = (db.sales || []).filter(s => s.kind === 'SO' && s.status === 'placed')
+    .map(s => ({ id: s.id, customer_id: s.customer_id, date: s.requested_date || today, order: s.order_date || '',
+      lines: (ix.linesBySale.get(s.id) || []).map(l => ({ item: l.item_id, qty: Number(l.qty) - Number(l.qty_shipped) })).filter(l => l.qty > 0) }))
+    .filter(s => s.lines.length)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.order.localeCompare(b.order) || a.id.localeCompare(b.id))
+  const serve = (st, s) => s.lines.reduce((d, l) => { const it = ix.items.get(l.item); if (!it) return d; const r = acquire(st, it, l.qty, null); return r.date > d ? r.date : d }, today)
+
+  const item = ix.items.get(itemId)
+  // A) protect every order we already accepted, then see when the new one could be ready
+  const after = copy(base), before = new Map()
+  for (const s of open) before.set(s.id, serve(after, s))
+  const free = sum((after.get(itemId) || []).filter(l => l.date <= today), l => l.qty)
+  // Two ways to serve n units: A) after every accepted order; B) taking its turn by requested date, as stock
+  // allocation does. B is fine as long as no accepted order becomes late (or later than it already is).
+  const tryQty = n => {
+    const logA = { uses: [], makes: [], buys: [] }, a = acquire(copy(after), item, n, logA)
+    const st = copy(base), delayed = [], logB = { uses: [], makes: [], buys: [] }; let b = null
+    for (const s of open) {
+      if (!b && s.date > date) b = acquire(st, item, n, logB)
+      const d = serve(st, s)
+      if (d > before.get(s.id) && d > s.date) delayed.push({ id: s.id, customer_id: s.customer_id, requested: s.date, from: before.get(s.id), to: d })
+    }
+    if (!b) b = acquire(st, item, n, logB)
+    const useB = !delayed.length && b.date < a.date
+    const best = useB ? b : a
+    return { ready: best.date, cost: best.cost, plan: useB ? logB : logA, priority: b.date, delayed, ok: best.date <= date }
+  }
+  const t = tryQty(qty), plan = t.plan
+  // most we could deliver by the requested date without making another order late
+  let lo = 0, hi = t.ok ? qty : qty - 1
+  if (t.ok) lo = qty
+  while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (tryQty(mid).ok) lo = mid; else hi = mid - 1 }
+
+  const merge = (list, key) => [...groupBy(list, key).values()].map(g => ({ ...g[0], qty: round(sum(g, x => x.qty), 4), need: round(sum(g, x => x.need), 4),
+    start: g.map(x => x.start || '').sort().pop(), date: g.map(x => x.date).sort().pop() }))
+  const revenue = round(qty * price, 2), cost = round(t.cost, 2)
+  return {
+    item, qty, date, today, ready: t.ready, maxByDate: lo, free: round(free, 4),
+    verdict: t.ok ? 'yes' : t.priority <= date ? 'bump' : 'no',
+    priority: t.priority, delayed: t.delayed, openOrders: open.length, late: [...new Map(late.map(l => [l.doc, l])).values()],
+    uses: merge(plan.uses.filter(u => u.item.id === itemId), x => x.doc), waits: merge(plan.uses.filter(u => u.item.id !== itemId && u.date > today), x => x.item.id + x.doc),
+    makes: merge(plan.makes, x => x.item.id), buys: merge(plan.buys, x => x.item.id).sort((a, b) => b.date.localeCompare(a.date)),
+    revenue, cost, unitCost: qty ? t.cost / qty : 0, profit: round(revenue - cost, 2), margin: revenue ? (revenue - cost) / revenue : null,
+  }
+}
+
 // ---------- supplier scorecard (computed from PO history) ----------
 const TERMS_DAYS = t => (t === 'Prepaid' ? 0 : Number((t || '').match(/\d+/)?.[0] || 30))
 export function supplierScorecard(db, ix, today = todayLima()) {

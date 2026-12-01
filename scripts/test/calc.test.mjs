@@ -153,3 +153,65 @@ test('Mountain time inputs handle standard and daylight time', async () => {
     assert.equal(fromLimaInput(toLimaInput(t)), t)
   assert.equal(limaDate('2026-12-04T06:30:00Z'), '2026-12-03')
 })
+
+// ---------- order promising ----------
+const P = (over = {}) => ({
+  settings: [], locations: [{ id: 'L1' }, { id: 'QH', is_quality_hold: true }],
+  items: [{ id: 'T', active: true, uom: 'unit', make_or_buy: 'Make', lead_time_days: 7, labor_cost: 3, avg_cost: 7 },
+          { id: 'F', active: true, uom: 'kg', make_or_buy: 'Buy', lead_time_days: 18, avg_cost: 20, lot_rule: 'L4L' }],
+  stock: [{ item_id: 'T', location_id: 'L1', qty: 40 }, { item_id: 'T', location_id: 'QH', qty: 99 }, { item_id: 'F', location_id: 'L1', qty: 10 }],
+  bom: [{ parent_id: 'T', component_id: 'F', qty_per: 0.2, scrap_pct: 0 }],
+  purchase_orders: [], po_lines: [], work_orders: [], wo_components: [], sales: [], sales_lines: [], ...over,
+})
+const so = (id, qty, date) => [{ id, kind: 'SO', status: 'placed', requested_date: date, order_date: '2026-11-01' }, { sale_id: id, item_id: 'T', qty, qty_shipped: 0 }]
+const withSO = (...list) => ({ sales: list.map(x => x[0]), sales_lines: list.map(x => x[1]) })
+const ask = async (db, o) => (await import('../../src/lib/calc.js')).promiseOrder(db, index(db), { itemId: 'T', today: '2026-12-01', price: 10, ...o })
+
+test('Promise: in stock today; Quality Hold is not counted', async () => {
+  const r = await ask(P(), { qty: 40, date: '2026-12-01' })
+  assert.equal(r.verdict, 'yes'); assert.equal(r.ready, '2026-12-01'); assert.equal(r.free, 40)
+  assert.equal(r.profit, 120)                                    // 40 × (10 − 7)
+})
+test('Promise: stock + make from fabric on hand takes the tee lead time', async () => {
+  const r = await ask(P(), { qty: 90, date: '2026-12-08' })      // 40 stock + 50 made (exactly 10 kg)
+  assert.equal(r.ready, '2026-12-08'); assert.equal(r.verdict, 'yes'); assert.equal(r.makes[0].qty, 50); assert.equal(r.buys.length, 0)
+  assert.equal(r.cost, 40 * 7 + 50 * (0.2 * 20 + 3))
+})
+test('Promise: short fabric adds its lead time, and offers the most it can do by the date', async () => {
+  const r = await ask(P(), { qty: 91, date: '2026-12-08' })      // 0.2 kg short: 18 d + 7 d
+  assert.equal(r.ready, '2026-12-26'); assert.equal(r.verdict, 'no'); assert.equal(r.maxByDate, 90)
+  assert.equal(r.buys[0].qty, 0.2); assert.equal(r.buys[0].date, '2026-12-19'); assert.equal(r.makes[0].start, '2026-12-19')
+})
+test('Promise: orders already accepted keep their stock', async () => {
+  const r = await ask(P(withSO(so('S1', 40, '2026-12-05'))), { qty: 10, date: '2026-12-07' })
+  assert.equal(r.free, 0); assert.equal(r.ready, '2026-12-08'); assert.equal(r.verdict, 'no'); assert.equal(r.maxByDate, 0)
+})
+test('Promise: says so when it only works by delaying a later order', async () => {
+  const r = await ask(P(withSO(so('S1', 40, '2026-12-05'))), { qty: 10, date: '2026-12-02' })
+  assert.equal(r.verdict, 'bump'); assert.equal(r.ready, '2026-12-08'); assert.deepEqual(r.delayed.map(d => [d.id, d.from, d.to]), [['S1', '2026-12-01', '2026-12-08']])
+})
+test('Promise: uses an open PO when sooner; a late PO needs another lead time', async () => {
+  const po = d => ({ purchase_orders: [{ id: 'PO1', status: 'sent', expected_date: d }], po_lines: [{ po_id: 'PO1', item_id: 'F', qty_ordered: 50, qty_received: 0 }] })
+  assert.equal((await ask(P(po('2026-12-04')), { qty: 100, date: '2026-12-11' })).ready, '2026-12-11')
+  const late = await ask(P(po('2026-11-20')), { qty: 100, date: '2026-12-11' })
+  assert.equal(late.ready, '2026-12-26'); assert.equal(late.late[0].doc, 'PO1')
+})
+test('Promise: planned work order keeps its materials, issued one already used them', async () => {
+  const wo = status => ({ work_orders: [{ id: 'W', item_id: 'T', qty_planned: 30, status, due_date: '2026-12-06' }], wo_components: [{ wo_id: 'W', item_id: 'F', qty_required: 6 }] })
+  assert.equal((await ask(P(wo('planned')), { qty: 70, date: '2026-12-06' })).verdict, 'yes')       // 40 + the WO's 30
+  assert.equal((await ask(P(wo('planned')), { qty: 91, date: '2026-12-08' })).verdict, 'no')        // needs 4.2 kg, 4 left
+  assert.equal((await ask(P(wo('in_progress')), { qty: 91, date: '2026-12-08' })).verdict, 'yes')
+})
+test('Promise: fixed lot sizes and kits (two levels)', async () => {
+  const db = P()
+  db.items.push({ id: 'K', active: true, uom: 'pack', make_or_buy: 'Make', lead_time_days: 2, labor_cost: 1, avg_cost: 20 },
+    { id: 'B', active: true, uom: 'unit', make_or_buy: 'Buy', lead_time_days: 5, avg_cost: 2, lot_rule: 'FOQ', lot_qty: 300 })
+  db.bom.push({ parent_id: 'K', component_id: 'T', qty_per: 2, scrap_pct: 0 }, { parent_id: 'K', component_id: 'B', qty_per: 1, scrap_pct: 0 })
+  const r = await ask(db, { itemId: 'K', qty: 30, date: '2026-12-10' })   // 60 tees = 40 + 20 made by Dec 8; boxes Dec 6; kit +2 d
+  assert.equal(r.ready, '2026-12-10'); assert.equal(r.buys[0].qty, 300); assert.equal(r.buys[0].need, 30)
+  assert.equal(r.cost, 30 * 1 + 30 * 2 + 40 * 7 + 20 * 7)
+})
+test('Promise: yes when taking its turn leaves every accepted order on time', async () => {
+  const r = await ask(P(withSO(so('S1', 40, '2026-12-20'))), { qty: 10, date: '2026-12-02' })   // S1 refilled by Dec 8
+  assert.equal(r.verdict, 'yes'); assert.equal(r.ready, '2026-12-01'); assert.equal(r.delayed.length, 0); assert.equal(r.cost, 70)
+})

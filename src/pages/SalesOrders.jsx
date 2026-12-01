@@ -46,11 +46,11 @@ export default function SalesOrders() {
   )
 }
 
-function NewOrder({ onClose, onCreated }) {
+export function NewOrder({ onClose, onCreated, preset }) {
   const { db, ix, call } = useData()
   const igv = setting(db, 'igv_rate', 0.18)
-  const [f, setF] = useState({ customer_id: 'CUS03', location_id: 'LOC03', requested_date: addDays(todayLima(), 7), notes: '' })
-  const [lines, setLines] = useState([])
+  const [f, setF] = useState({ customer_id: preset?.customer_id || 'CUS03', location_id: 'LOC03', requested_date: preset?.requested_date || addDays(todayLima(), 7), notes: '' })
+  const [lines, setLines] = useState(() => preset?.item ? [{ item: preset.item, qty: preset.qty, price: preset.price, disc: 0 }] : [])
   const cust = ix.customers.get(f.customer_id)
   const alloc = useMemo(() => allocations(db, ix), [db, ix])
   const add = item => setLines(ls => ls.some(l => l.item.id === item.id) ? ls.map(l => l.item.id === item.id ? { ...l, qty: l.qty + 1 } : l) : [...ls, { item, qty: 1, price: netPrice(item, cust, igv), disc: 0 }])
