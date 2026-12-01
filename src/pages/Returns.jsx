@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useData } from '../lib/data.jsx'
-import { Page, Card, Field, ItemSearch, LocationSelect, Btn, Empty, Badge, Tabs, CameraScanner, ItemName, Icon } from '../components/ui.jsx'
+import { Page, Card, Field, ItemSearch, LocationSelect, Btn, Empty, Badge, Tabs, CameraScanner, ItemName, Icon, NumInput } from '../components/ui.jsx'
 import { money, qtyFmt, dt, setting, round, groupBy, sum } from '../lib/calc.js'
 import { netPrice } from './POS.jsx'
 
@@ -105,7 +105,7 @@ export default function Returns() {
             </div>
             <ItemSearch stockAt={loc} filter={i => i.item_type !== 'Component'} onPick={item => setExch(x => [...x, { item, qty: 1, price: netPrice(item, cust, igv) }])} placeholder="Scan or search the replacement item…" />
             {exch.length > 0 && <table className="tbl lines" style={{ marginTop: 8 }}><tbody>{exch.map((x, i) => (
-              <tr key={i}><td>{x.item.name}</td><td className="num"><input type="number" min="1" value={x.qty} onChange={e => setExch(a => a.map((y, k) => k === i ? { ...y, qty: Math.max(1, Number(e.target.value) || 1) } : y))} /></td>
+              <tr key={i}><td>{x.item.name}</td><td className="num"><NumInput min="1" value={x.qty} onChange={qty => setExch(a => a.map((y, k) => k === i ? { ...y, qty } : y))} /></td>
                 <td className="num">{money(x.qty * x.price * (1 + rate))} incl. IGV</td><td><button className="icon-btn" onClick={() => setExch(a => a.filter((_, k) => k !== i))}>✕</button></td></tr>))}</tbody></table>}
           </Card>
           <Card>

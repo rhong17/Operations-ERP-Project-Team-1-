@@ -4,6 +4,27 @@ import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useData } from '../lib/data.jsx'
 import { money, qtyFmt, dt, todayLima } from '../lib/calc.js'
 
+// Number box you can clear and retype. It keeps the typed text while you edit and passes a valid number up.
+// Left blank: uses `empty` if given, otherwise goes back to the number that was there. No `step` = whole numbers.
+export function NumInput({ value, onChange, empty, min, max, step, ...props }) {
+  const [draft, setDraft] = useState(null) // { text, sent } while typing
+  const start = useRef(value)
+  const clean = text => {
+    let n = text.trim() === '' ? NaN : Number(text)
+    if (!Number.isFinite(n)) return empty ?? start.current
+    if (!step) n = Math.round(n)
+    if (min != null) n = Math.max(Number(min), n)
+    if (max != null) n = Math.min(Number(max), n)
+    return n
+  }
+  // if the value changed from elsewhere (e.g. scanning the item again), show the new value instead of the draft
+  const shown = draft && Number(draft.sent) === Number(value) ? draft.text : value
+  return <input {...props} type="number" min={min} max={max} step={step} value={shown ?? ''}
+    onFocus={() => { start.current = value; setDraft(null) }}
+    onChange={e => { const sent = clean(e.target.value); setDraft({ text: e.target.value, sent }); onChange(sent) }}
+    onBlur={() => setDraft(null)} />
+}
+
 // Page header: title, one-line subtitle, actions, and a small "How this works" button.
 // The ERP explanation stays one click away instead of filling the top of every page.
 export function Page({ title, subtitle, actions, how, children }) {

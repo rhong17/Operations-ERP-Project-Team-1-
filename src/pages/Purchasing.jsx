@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { useData } from '../lib/data.jsx'
-import { Page, Card, Field, ItemSearch, LocationSelect, Modal, Btn, StatusBadge, Tabs, Empty, Badge, Stat, useOpenParam, Steps, userName, ItemName, Icon } from '../components/ui.jsx'
+import { Page, Card, Field, ItemSearch, LocationSelect, Modal, Btn, StatusBadge, Tabs, Empty, Badge, Stat, useOpenParam, Steps, userName, ItemName, Icon, NumInput } from '../components/ui.jsx'
 import { money, qtyFmt, dt, dfmt, num, pct, supplierScorecard, inventoryPolicy, todayLima, addDays, daysBetween, sum, setting, groupBy } from '../lib/calc.js'
 import { NewWO } from './Production.jsx'
 
@@ -256,7 +256,7 @@ function Suppliers() {
       <div className="form">
         {[['name', 'Name'], ['supplier_type', 'Type'], ['contact_name', 'Contact person'], ['email', 'Email'], ['phone', 'Phone'], ['city', 'City'], ['country', 'Country']].map(([k, l]) =>
           <Field key={k} label={l}><input value={edit[k] || ''} onChange={e => setEdit({ ...edit, [k]: e.target.value })} /></Field>)}
-        <Field label="Quoted lead time (days)" hint="Sets the expected date on new POs and drives ROP / MRP"><input type="number" min="0" value={edit.lead_time_days} onChange={e => setEdit({ ...edit, lead_time_days: Number(e.target.value) })} /></Field>
+        <Field label="Quoted lead time (days)" hint="Sets the expected date on new POs and drives ROP / MRP"><NumInput min="0" value={edit.lead_time_days} onChange={lead_time_days => setEdit({ ...edit, lead_time_days })} /></Field>
         <Field label="Payment terms"><select value={edit.payment_terms} onChange={e => setEdit({ ...edit, payment_terms: e.target.value })}>{['Prepaid', 'Net 15', 'Net 30', 'Net 45', 'Net 60'].map(t => <option key={t}>{t}</option>)}</select></Field>
         <Field label="Items supplied" wide><input value={edit.items_supplied || ''} onChange={e => setEdit({ ...edit, items_supplied: e.target.value })} /></Field>
         <Field label="Active"><select value={String(edit.active)} onChange={e => setEdit({ ...edit, active: e.target.value === 'true' })}><option value="true">Active</option><option value="false">Inactive</option></select></Field>

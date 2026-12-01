@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useData } from '../lib/data.jsx'
 import { Link } from 'react-router-dom'
-import { Page, Card, Field, ItemSearch, LocationSelect, Btn, Empty, Badge, Tabs, Barcode, userName, ItemName, Icon, Stat } from '../components/ui.jsx'
+import { Page, Card, Field, ItemSearch, LocationSelect, Btn, Empty, Badge, Tabs, Barcode, userName, ItemName, Icon, Stat, NumInput } from '../components/ui.jsx'
 import { money, qtyFmt, dt, dfmt, etaFor, onOrder, todayLima, inventoryPolicy, num, allocations } from '../lib/calc.js'
 
 export const ADJ_REASONS = ['Cycle count', 'Damaged', 'Lost / stolen', 'Found', 'Sample / display', 'Data correction', 'Scrap from quality hold']
@@ -211,15 +211,24 @@ function Moves() {
 
 function Labels() {
   const { db } = useData()
-  const [sel, setSel] = useState(() => new Map(db.items.filter(i => i.item_type !== 'Component').slice(0, 6).map(i => [i.id, 1])))
+  const [sel, setSel] = useState(() => new Map(db.items.filter(i => i.active && i.item_type !== 'Component').slice(0, 6).map(i => [i.id, 1])))
   const toggle = id => { const m = new Map(sel); m.has(id) ? m.delete(id) : m.set(id, 1); setSel(m) }
+  const items = db.items.filter(i => i.active)
+  const picked = items.filter(i => sel.has(i.id)).length
+  const all = items.length > 0 && picked === items.length
+  // keeps any label quantities already typed
+  const toggleAll = () => setSel(all ? new Map() : new Map(items.map(i => [i.id, sel.get(i.id) || 1])))
   const labels = [...sel.entries()].flatMap(([id, n]) => Array(n).fill(db.items.find(i => i.id === id)))
   return <>
-    <Card className="no-print" title="Choose labels" actions={<button className="btn primary" onClick={() => window.print()}><Icon name="printer" /> Print labels</button>} >
+    <Card className="no-print" title="Choose labels" actions={<button className="btn primary" disabled={!labels.length} onClick={() => window.print()}><Icon name="printer" /> Print labels</button>} >
       <p className="muted">Barcodes are printed as <b>Code 128</b> with each item's real company barcode number (EAN column), so a USB scanner or phone camera reads them in POS, receiving and counts. Print at 100% scale and tape them to the physical items.</p>
-      <div className="tbl-wrap"><table className="tbl compact no-print"><tbody>{db.items.filter(i => i.active).map(i => (
+      <label className="row gap" style={{ width: 'fit-content', margin: '0 0 10px 10px', cursor: 'pointer' }}>
+        <input type="checkbox" checked={all} ref={el => { if (el) el.indeterminate = picked > 0 && !all }} onChange={toggleAll} />
+        <b>Select all</b><span className="muted small">{picked} of {items.length} items · {labels.length} label{labels.length === 1 ? '' : 's'}</span>
+      </label>
+      <div className="tbl-wrap"><table className="tbl compact no-print"><tbody>{items.map(i => (
         <tr key={i.id}><td><input type="checkbox" checked={sel.has(i.id)} onChange={() => toggle(i.id)} /></td><td>{i.name}</td><td className="small">{i.ean}</td>
-          <td>{sel.has(i.id) && <input type="number" min="1" max="50" style={{ width: 70 }} value={sel.get(i.id)} onChange={e => setSel(new Map(sel).set(i.id, Math.max(1, Number(e.target.value) || 1)))} />}</td></tr>))}</tbody></table></div>
+          <td>{sel.has(i.id) && <NumInput min="1" max="50" style={{ width: 70 }} value={sel.get(i.id)} onChange={n => setSel(new Map(sel).set(i.id, n))} />}</td></tr>))}</tbody></table></div>
     </Card>
     <div className="labels">{labels.map((i, k) => (
       <div className="label" key={k}><div className="lname">{i.name}</div><div className="lsub">{i.name_es}</div><Barcode value={i.ean} /><div className="lsub">{i.variant_sku || i.sku || i.id}{i.sale_price ? ` · S/ ${Number(i.sale_price).toFixed(2)}` : ''}</div></div>))}</div>
