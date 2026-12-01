@@ -1,8 +1,15 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useData } from '../lib/data.jsx'
 import { Page, Card, Stat, Bars, Badge } from '../components/ui.jsx'
-import { inventoryPolicy, salesLinesInRange, salesByPeriod, money, num, pct, todayLima, addDays, dshort, dfmt, sum, runMRP } from '../lib/calc.js'
+import { inventoryPolicy, salesLinesInRange, salesByPeriod, money, num, pct, todayLima, limaDate, addDays, dshort, dfmt, sum, runMRP, TZ } from '../lib/calc.js'
+
+// Today's date and the current time, e.g. "Nov 30, 2026 · 5:42 PM MST"
+function Clock() {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t) }, [])
+  return <>{dfmt(limaDate(now))} · {now.toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })}</>
+}
 
 // Sizes of the same product and color become one to-do line: "V-Neck Tee · Black — S, M, L, XL".
 // `below` is already sorted by order-by date, so each group keeps its most urgent date.
@@ -51,7 +58,7 @@ export default function Dashboard() {
   }, [db, ix, today])
 
   return (
-    <Page title="Dashboard" subtitle={dfmt(today) + ' · Mountain time'}
+    <Page title="Dashboard" subtitle={<Clock />}
       how={<>
         <p><b>An ERP is one shared database that every department works in.</b> When the store sells a T-shirt, the same transaction lowers stock at that location, records revenue and cost of goods sold, changes reorder suggestions and what MRP tells purchasing to buy — for every user at once. Every number here is computed live from that data.</p>
         <p>How the modules connect: <Link to="/purchasing">Purchasing</Link> (receipts raise stock and accounts payable) → <Link to="/inventory">Inventory</Link> (stock by location) → <Link to="/production">Production</Link> (work orders consume BOM components) → <Link to="/pos">Sales</Link> (stock down, revenue + COGS) → <Link to="/returns">Returns</Link> (reverse them) → <Link to="/mrp">MRP</Link> (what to buy/make, when) → <Link to="/finance">Financials</Link> (P&amp;L, valuation, turnover).</p>
