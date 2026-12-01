@@ -22,11 +22,13 @@ export default function Finance() {
   // re-query the ledger whenever anything changes anywhere (version bumps on every refresh)
   useEffect(() => {
     let stop = false
-    const startDay = addDays(from, -1) < goLive ? goLive : addDays(from, -1)   // no inventory on the books before go-live
+    // No inventory is on the books before go-live, so any start or end date before it uses the go-live count
+    const startDay = addDays(from, -1) < goLive ? goLive : addDays(from, -1)
+    const endDay = to < goLive ? goLive : to
     Promise.all([
       supabase.rpc('ledger_totals', { p_from: from, p_to: to }),
       supabase.rpc('inventory_value_at', { p_date: startDay }),
-      supabase.rpc('inventory_value_at', { p_date: to }),
+      supabase.rpc('inventory_value_at', { p_date: endDay }),
     ]).then(([t, a, b]) => { if (!stop) { setTotals(t.data || []); setInvStart(Number(a.data)); setInvEnd(Number(b.data)) } })
     return () => { stop = true }
   }, [from, to, version, goLive])
@@ -53,7 +55,7 @@ export default function Finance() {
           <li><b>Inventory valuation</b> = on-hand quantity × weighted average cost, per location; plus work in process.</li>
           <li><b>Inventory turnover</b> = COGS for the period ÷ average inventory value <code>(start + end) ÷ 2</code>; annualised × 365 ÷ days. Days of inventory = 365 ÷ annual turns.</li>
         </ul>
-        <p className="small">Go-live note: the company's stock count is the opening balance on the go-live date ({dfmt(goLive)}, the day the demo data was loaded). Sales before that are history for the P&amp;L — real workbook sales May 1 – Oct 31, plus a replay of those real sales from 26 weeks earlier to fill Nov 1 up to go-live, but their inventory left before the count, so their cost is posted against <i>Opening Balance Equity</i> (standard practice when an ERP goes live mid-year). For periods starting before go-live, the opening count is used as starting inventory.</p>
+        <p className="small">Go-live note: the company's stock count is the opening balance on the go-live date ({dfmt(goLive)}, the day the demo data was loaded). Sales before that are history for the P&amp;L — real workbook sales May 1 – Oct 31, plus a replay of those real sales from 26 weeks earlier to fill Nov 1 up to go-live, but their inventory left before the count, so their cost is posted against <i>Opening Balance Equity</i> (standard practice when an ERP goes live mid-year). For periods starting before go-live, the opening count is used as starting inventory; for periods ending before go-live, it is also used as ending inventory, because the ERP has no stock records from before the count.</p>
       </>}>
       <Card><DateRange from={from} to={to} onChange={(a, b) => { setFrom(a); setTo(b) }} /></Card>
       <div className="stats">
@@ -82,7 +84,7 @@ export default function Finance() {
         <table className="tbl" style={{ maxWidth: 620 }}><tbody>
           <tr><td>COGS in period ({days} days)</td><td className="num">{money(pl?.cogs)}</td></tr>
           <tr><td>Inventory + WIP at start {from <= goLive ? `(go-live count, ${dfmt(goLive)})` : `(end of ${addDays(from, -1)})`}</td><td className="num">{money(invStart)}</td></tr>
-          <tr><td>Inventory + WIP at end of {to}</td><td className="num">{money(invEnd)}</td></tr>
+          <tr><td>Inventory + WIP at end {to < goLive ? `(go-live count, ${dfmt(goLive)}: no stock records before go-live)` : `of ${to}`}</td><td className="num">{money(invEnd)}</td></tr>
           <tr className="sub"><td>Average inventory</td><td className="num">{money(avgInv)}</td></tr>
           <tr className="sub"><td>Turnover for the period = COGS ÷ average inventory</td><td className="num">{num(turns, 2)}×</td></tr>
           <tr><td>Annualised turnover = turns × 365 ÷ {days}</td><td className="num">{num(annual, 2)}×</td></tr>

@@ -139,7 +139,7 @@ select pg_temp.ok(pg_temp.balanced(), 'ledger balanced after returns');
 
 -- 7. Purchasing: create, send, partial receive, pay, close
 select create_po('{"supplier_id":"SUP02","ship_to_location_id":"LOC01","send":true,"lines":[{"item_id":"C06","qty":10},{"item_id":"C07","qty":5}]}') ->> 'id' as po \gset
-select pg_temp.ok((select expected_date from purchase_orders where id = :'po') = current_date + 9, 'expected date = sent + 9-day quoted lead time');
+select pg_temp.ok((select expected_date from purchase_orders where id = :'po') = _today() + 9, 'expected date = sent + 9-day quoted lead time');
 select id as pl from po_lines where po_id = :'po' and item_id = 'C06' \gset
 select avg_cost as c06_avg from items where id='C06' \gset
 select pg_temp.q('C06','LOC01') as c06a \gset
