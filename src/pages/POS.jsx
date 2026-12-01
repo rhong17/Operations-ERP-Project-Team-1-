@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useData } from '../lib/data.jsx'
-import { Page, Card, Field, ItemSearch, LocationSelect, Modal, Btn, Empty, Barcode, useUsd, ItemName, Icon } from '../components/ui.jsx'
+import { Page, Card, Field, ItemSearch, LocationSelect, Modal, Btn, Empty, Barcode, useUsd, ItemName, Icon, NumInput } from '../components/ui.jsx'
 import { money, qtyFmt, round, setting, dt } from '../lib/calc.js'
 
 // Price before IGV for a customer's price list (mirrors _price() in the database)
@@ -76,9 +76,9 @@ export default function POS() {
                   <tr key={l.item.id + (lastAdd?.id === l.item.id ? '-' + lastAdd.n : '')} className={lastAdd?.id === l.item.id ? 'row-flash' : ''}>
                     <td><ItemName item={l.item} /><div className="muted small">{l.item.name_es} · {l.item.ean}</div></td>
                     <td className={'num ' + (l.qty > l.avail ? 'neg' : '')}>{qtyFmt(l.avail, l.item.uom)}</td>
-                    <td className="num"><input type="number" min="1" value={l.qty} onChange={e => upd(i, { qty: Math.max(1, Number(e.target.value) || 1) })} /></td>
+                    <td className="num"><NumInput min="1" value={l.qty} onChange={qty => upd(i, { qty })} /></td>
                     <td className="num">{money(l.price)}</td>
-                    <td className="num"><input type="number" min="0" max="50" value={l.disc} onChange={e => upd(i, { disc: Math.min(50, Math.max(0, Number(e.target.value) || 0)) })} /></td>
+                    <td className="num"><NumInput min="0" max="50" step="any" empty={0} value={l.disc} onChange={disc => upd(i, { disc })} /></td>
                     <td className="num">{money(l.net)}</td>
                     <td><button className="icon-btn" onClick={() => setCart(c => c.filter((_, k) => k !== i))} aria-label="Remove">✕</button></td>
                   </tr>))}

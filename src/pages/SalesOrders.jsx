@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useData } from '../lib/data.jsx'
-import { Page, Card, Field, ItemSearch, LocationSelect, Modal, Btn, StatusBadge, Tabs, Empty, Badge, useOpenParam, Steps, userName, ItemName } from '../components/ui.jsx'
+import { Page, Card, Field, ItemSearch, LocationSelect, Modal, Btn, StatusBadge, Tabs, Empty, Badge, useOpenParam, Steps, userName, ItemName, NumInput } from '../components/ui.jsx'
 import { money, qtyFmt, dfmt, dt, etaFor, onOrder, setting, todayLima, addDays, round, allocations } from '../lib/calc.js'
 import { netPrice } from './POS.jsx'
 
@@ -73,9 +73,9 @@ export function NewOrder({ onClose, onCreated, preset }) {
         {lines.map((l, i) => (
           <tr key={l.item.id}><td><ItemName item={l.item} /></td><td className="num">{qtyFmt(ix.onHand(l.item.id, f.location_id), l.item.uom)}</td>
             <td className={'num ' + (l.qty > alloc.freeAt(l.item.id, f.location_id) ? 'neg' : '')}>{qtyFmt(alloc.freeAt(l.item.id, f.location_id), l.item.uom)}{l.qty > alloc.freeAt(l.item.id, f.location_id) && <div className="small">{qtyFmt(l.qty - alloc.freeAt(l.item.id, f.location_id))} will be backordered</div>}</td>
-            <td className="num"><input type="number" min="1" value={l.qty} onChange={e => setLines(ls => ls.map((x, k) => k === i ? { ...x, qty: Math.max(1, Number(e.target.value) || 1) } : x))} /></td>
-            <td className="num"><input type="number" step="0.01" value={l.price} onChange={e => setLines(ls => ls.map((x, k) => k === i ? { ...x, price: Number(e.target.value) } : x))} /></td>
-            <td className="num"><input type="number" min="0" max="50" value={l.disc} onChange={e => setLines(ls => ls.map((x, k) => k === i ? { ...x, disc: Number(e.target.value) || 0 } : x))} /></td>
+            <td className="num"><NumInput min="1" value={l.qty} onChange={qty => setLines(ls => ls.map((x, k) => k === i ? { ...x, qty } : x))} /></td>
+            <td className="num"><NumInput step="0.01" value={l.price} onChange={price => setLines(ls => ls.map((x, k) => k === i ? { ...x, price } : x))} /></td>
+            <td className="num"><NumInput min="0" max="50" step="any" empty={0} value={l.disc} onChange={disc => setLines(ls => ls.map((x, k) => k === i ? { ...x, disc } : x))} /></td>
             <td><button className="icon-btn" onClick={() => setLines(ls => ls.filter((_, k) => k !== i))}>✕</button></td></tr>))}
       </tbody></table>}
     </Modal>
