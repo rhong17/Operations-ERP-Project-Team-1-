@@ -35,7 +35,7 @@ export default function MRP() {
     <Page title="Material Requirements Planning (MRP)" subtitle={`Weekly plan · week 1 starts ${dfmt(mrp.weekStarts[0])} · recalculates whenever orders, stock or POs change`}
       how={<>
         <p><b>MRP answers: what do we need to buy or make, how much, and when must we order it?</b> It starts from the <b>master production schedule</b> — the parent quantities on confirmed sales orders (Order Placed), placed in the week they are requested — then works down each bill of materials.</p>
-        <p>Each item gets the record from class: <code>Net req. = Gross req. − Scheduled receipts − Projected on hand (prior week)</code>; a planned order covers the net requirement (<b>L4L</b> = exactly the net amount, <b>FOQ</b> = multiples of a fixed lot); it is <b>released</b> earlier by the item's lead time (days ÷ 7, rounded up to weeks). A parent's <b>planned order releases × quantity per</b> (incl. scrap allowance) become its components' <b>gross requirements</b> — that's dependent demand. Items are processed by level so each parent is planned before its components (the 3-pack kit is level 0, the tees inside it level 1, fabric level 2).</p>
+        <p>Each item gets the record from class, laid out like the Chapter 10 slides (item, lead time <b>LT</b> in weeks and lot rule <b>Q</b> on top, then the six rows): <code>Net req. = Gross req. − Scheduled receipts − Projected on hand (prior week)</code>; a planned order covers the net requirement (<b>L4L</b> = exactly the net amount, <b>FOQ</b> = multiples of a fixed lot); it is <b>released</b> earlier by the item's lead time (days ÷ 7, rounded up to weeks). A parent's <b>planned order releases × quantity per</b> (incl. scrap allowance) become its components' <b>gross requirements</b> — that's dependent demand. Items are processed by level so each parent is planned before its components (the 3-pack kit is level 0, the tees inside it level 1, fabric level 2).</p>
         <p><b>Scheduled receipts</b> = open purchase orders (by expected date) and open work orders (by due date). Anything requested before this week counts in week 1. A release that would fall before week 1 is <b className="neg">past due</b>: the order-by date has already passed, so expedite it.</p>
         <p>Every item starts <b>closed</b> with a one-line status. Click any item (or <b>Expand all</b>) to see its full record; what you open stays open when you come back to this page, until you sign out.</p>
       </>}>
@@ -73,25 +73,13 @@ export default function MRP() {
                   <Icon name="chevron" /><ItemName item={r.item} /></button></h2>
                 <MrpSummary r={r} fmt={fmt} />
                 <div className="mrp-meta">
-                  <Badge>{r.item.id}</Badge><Badge tone="blue">LT = {r.item.lead_time_days} d → {r.ltWeeks} wk</Badge>
-                  <Badge tone="brand">Q: {r.item.lot_rule}{r.item.lot_rule === 'FOQ' ? ' ' + r.item.lot_qty : ''}</Badge>
                   <Badge>{r.item.make_or_buy === 'Make' ? 'Make' : 'Buy · ' + (ix.suppliers.get(r.item.supplier_id)?.name || '')}</Badge>
                   {ix.bomBy.has(r.item.id) && <button className="btn small ghost" onClick={() => setBom(r.item)}>View BOM</button>}
                   {r.beyond > 0 && <Badge tone="amber">{r.beyond} more demand after horizon</Badge>}
                 </div>
               </div>
               {isOpen(r) && <>
-              <div className="tbl-wrap"><table className="mrp">
-                <thead><tr><th>Week</th><th>Start</th>{mrp.weekStarts.map((w, k) => <th key={w}>{k + 1}<div className="small muted" style={{ fontWeight: 400 }}>{dshort(w)}</div></th>)}{r.pastDueRelease > 0 && <th className="late">Past due</th>}</tr></thead>
-                <tbody>{ROWS.map(([k, label]) => (
-                  <tr key={k} className={k === 'net' ? 'hl' : k === 'pol' ? 'rel' : ''}>
-                    <td>{label}</td>
-                    <td>{k === 'poh' ? fmt(r, r.onHand) || '0' : ''}</td>
-                    {r[k].map((v, t) => <td key={t}>{fmt(r, v)}</td>)}
-                    {r.pastDueRelease > 0 && <td className="late">{k === 'pol' ? fmt(r, r.pastDueRelease) : ''}</td>}
-                  </tr>))}
-                </tbody>
-              </table></div>
+              <MrpTable r={r} weekStarts={mrp.weekStarts} fmt={fmt} />
               {r.sources.length > 0 && <p className="small muted" style={{ marginBottom: 0 }}>Where the numbers come from: {r.sources.slice(0, 8).map(s => `${s.type} ${s.doc} wk${s.week}: ${num(s.qty, 2)}`).join(' · ')}{r.sources.length > 8 ? ' …' : ''}</p>}
               </>}
             </Card>
@@ -116,4 +104,34 @@ function MrpSummary({ r, fmt }) {
   const wk = r.pol.findIndex(x => x > 0)
   if (wk >= 0) return <Badge tone="amber">Release {fmt(r, r.pol[wk])} in week {wk + 1}</Badge>
   return <Badge tone="green">Covered</Badge>
+}
+
+// The MRP record in the same layout as the Chapter 10 class slides: Start + one column per week;
+// item, lead time (LT, in weeks) and lot rule (Q) rows on top, a blank row, then the six MRP rows.
+// Projected on hand always shows a number (0 included); other rows leave zero weeks blank, as on the slides.
+function MrpTable({ r, weekStarts, fmt }) {
+  const past = r.pastDueRelease > 0
+  const dec = r.item.uom === 'unit' || r.item.uom === 'pack' ? 0 : 2
+  const blanks = n => Array.from({ length: n }, (_, k) => <td key={k} />)
+  const empty = blanks(1 + weekStarts.length + (past ? 1 : 0))
+  const lot = r.item.lot_rule === 'FOQ' ? `FOQ ${num(r.item.lot_qty, 0)}` : 'L4L'
+  return (
+    <div className="tbl-wrap"><table className="mrp">
+      <thead><tr><th />{past && <th className="late">Past due</th>}<th>Start</th>
+        {weekStarts.map((w, k) => <th key={w}>{k + 1}<span className="mrp-date">{dshort(w)}</span></th>)}</tr></thead>
+      <tbody>
+        <tr><td>Item {r.item.id}</td>{empty}</tr>
+        <tr><td>LT = {r.ltWeeks} <span className="mrp-note">({r.item.lead_time_days} d)</span></td>{empty}</tr>
+        <tr><td>Q: {lot}</td>{empty}</tr>
+        <tr className="mrp-gap"><td />{empty}</tr>
+        {ROWS.map(([k, label]) => (
+          <tr key={k}>
+            <td>{label}</td>
+            {past && <td className="late">{k === 'pol' ? fmt(r, r.pastDueRelease) : ''}</td>}
+            <td>{k === 'poh' ? num(r.onHand, dec) : ''}</td>
+            {r[k].map((v, t) => <td key={t}>{k === 'poh' ? num(v, dec) : fmt(r, v)}</td>)}
+          </tr>))}
+      </tbody>
+    </table></div>
+  )
 }
