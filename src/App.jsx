@@ -17,8 +17,9 @@ const PAGES = {
   Reports: () => import('./pages/Reports.jsx'), Journal: () => import('./pages/Journal.jsx'), Items: () => import('./pages/Items.jsx'),
   Customers: () => import('./pages/Customers.jsx'), Settings: () => import('./pages/Settings.jsx'), About: () => import('./pages/About.jsx'),
   Portal: () => import('./pages/Portal.jsx'), Activity: () => import('./pages/Activity.jsx'), OrderPromise: () => import('./pages/Promise.jsx'),
+  Chat: () => import('./pages/Chat.jsx'),
 }
-const { Dashboard, POS, SalesOrders, Returns, Inventory, Production, Purchasing, MRP, Finance, Reports, Journal, Items, Customers, Settings, About, Portal, Activity, OrderPromise } =
+const { Dashboard, POS, SalesOrders, Returns, Inventory, Production, Purchasing, MRP, Finance, Reports, Journal, Items, Customers, Settings, About, Portal, Activity, OrderPromise, Chat } =
   Object.fromEntries(Object.entries(PAGES).map(([k, f]) => [k, lazy(f)]))
 PAGES.Dashboard(); PAGES.Portal()   // the landing pages (staff / customers) start downloading alongside the data
 function preloadPages() {
@@ -70,7 +71,7 @@ export default function App() {
 }
 
 const STAFF_NAV = [
-  ['Overview', [['/', 'Dashboard'], ['/activity', 'Activity']]],
+  ['Overview', [['/', 'Dashboard'], ['/activity', 'Activity'], ['/chat', 'Team Chat', 'chatUnread']]],
   ['Sell', [['/pos', 'Point of Sale'], ['/sales', 'Sales Orders', 'openSO'], ['/promise', 'Can We Take It?'], ['/returns', 'Returns & Exchanges'], ['/portal-preview', 'Customer Portal']]],
   ['Make & Stock', [['/inventory', 'Inventory'], ['/production', 'Production Orders', 'openWO'], ['/mrp', 'MRP']]],
   ['Buy', [['/purchasing', 'Purchasing & Suppliers', 'openPO']]],
@@ -100,7 +101,7 @@ function TabBar({ tabs, menu, setMenu }) {
 }
 
 function Shell({ profile }) {
-  const { db, error, isStaff, setRipple } = useData()
+  const { db, error, isStaff, setRipple, chatUnread } = useData()
   const [menu, setMenu] = useState(false)
   const loc = useLocation()
   useCardTables()
@@ -113,6 +114,7 @@ function Shell({ profile }) {
   if (isStaff) {
     counts.openSO = db.sales.filter(s => s.kind === 'SO' && s.status === 'placed').length
     counts.openWO = db.work_orders.filter(w => ['planned', 'in_progress'].includes(w.status)).length
+    counts.chatUnread = chatUnread
     counts.openPO = db.purchase_orders.filter(p => ['draft', 'sent', 'partial'].includes(p.status)).length
   }
 
@@ -124,7 +126,7 @@ function Shell({ profile }) {
           <div key={g}>
             <div className="nav-group">{g}</div>
             {links.map(([to, label, c]) => (
-              <NavLink key={to} to={to} end={to === '/'}>{label}{c && counts[c] ? <span className="num-tag">{counts[c]}</span> : null}</NavLink>
+              <NavLink key={to} to={to} end={to === '/'}>{label}{c && counts[c] ? <span className={'num-tag' + (c === 'chatUnread' ? ' unread' : '')}>{counts[c]}</span> : null}</NavLink>
             ))}
           </div>
         )) : <>
@@ -152,6 +154,7 @@ function Shell({ profile }) {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/activity" element={<Activity />} />
+            <Route path="/chat" element={<Chat />} />
             <Route path="/pos" element={<POS />} />
             <Route path="/sales" element={<SalesOrders />} />
             <Route path="/returns" element={<Returns />} />

@@ -228,10 +228,22 @@ select pg_temp.ok(exists(select 1 from activity where kind = 'production' and su
 select pg_temp.ok(exists(select 1 from activity a join profiles p on p.id = a.user_id where p.role = 'customer' and a.summary like 'placed a pickup order%'), 'portal order logged under the customer');
 select pg_temp.ok(not exists(select 1 from activity where summary ilike '%change-me%'), 'team code never written to the log');
 
+-- team chat
+select pg_temp.ok((send_chat('  Fabric PO arrived, starting WO-00010  ') ->> 'id') is not null, 'staff can send a chat message');
+select pg_temp.ok((select body from chat_messages order by id desc limit 1) = 'Fabric PO arrived, starting WO-00010', 'chat message is trimmed and saved');
+select pg_temp.ok((select user_id from chat_messages order by id desc limit 1) = '00000000-0000-0000-0000-000000000001', 'chat message records who sent it');
+do $$ begin perform send_chat('   '); raise exception 'FAIL: blank chat message accepted';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok - blank chat message refused'; end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+do $$ begin perform send_chat('hi from a customer'); raise exception 'FAIL: customer could send a staff chat message';
+exception when others then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok - customers cannot use the staff chat'; end $$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+
 -- reset works
 select reset_demo();
 select pg_temp.ok((select count(*) from sales where not is_history) = 5, 'reset restores starting data');
 select pg_temp.ok((select role from profiles where email='staff@test.pe') = 'staff', 'logins survive reset');
 select pg_temp.ok(exists(select 1 from customers where id = 'CUS13'), 'portal customer re-linked after reset');
 select pg_temp.ok((select count(*) from activity) = 1 and (select summary from activity) = 'reset the demo data', 'reset clears the activity log');
+select pg_temp.ok((select count(*) from chat_messages) = 1, 'reset keeps the team chat');
 \echo ALL TESTS PASSED
