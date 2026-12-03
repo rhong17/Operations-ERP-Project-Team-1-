@@ -43,7 +43,7 @@ export default function About() {
             ['9. Financial reporting', '/finance', 'P&L, weighted-average valuation, turnover — live from the journal'],
             ['10. Reports', '/reports', 'sales by period, top items, low stock, inventory by location, supplier performance'],
             ['11. Customer-facing ERP', '/portal-preview', 'customer login, stock by location, pickup orders'],
-            ['12. Multi-user', '/activity', 'one login per person; every screen refreshes within a second when anyone changes data; who\'s online in the top bar, live notices of teammates\' transactions, and an Activity log of who did what'],
+            ['12. Multi-user', '/activity', 'one login per person; every screen refreshes within a second when anyone changes data; who\'s online in the top bar, live notices of teammates\' transactions, an Activity log of who did what, and a Team Chat'],
             ['Wow: can we take this order?', '/promise', 'any item, quantity and date: the earliest date we can promise, what to make and buy, the profit, and who would be delayed'],
             ['Wow: ripple panel', '/pos', 'after a transaction, see every stock move and accounting entry it created'],
             ['Wow: live teamwork', '/activity', 'who\'s online and on which page, live notices of teammates\' transactions, log of who did what'],

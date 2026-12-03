@@ -110,6 +110,34 @@ do $$ begin
 exception when duplicate_object then null;
 end $$;
 
+-- Team chat: staff send each other short messages. Not a transaction, so it isn't in the activity log
+-- and a demo reset leaves it alone. Messages can't be edited or deleted.
+create table if not exists chat_messages (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  user_id uuid not null default auth.uid(),
+  body text not null check (length(body) between 1 and 1000)
+);
+alter table chat_messages enable row level security;
+drop policy if exists staff_read on chat_messages;
+create policy staff_read on chat_messages for select to authenticated using (is_staff());
+grant select on chat_messages to authenticated;
+do $$ begin
+  alter publication supabase_realtime add table chat_messages;
+exception when duplicate_object then null;
+end $$;
+
+create or replace function send_chat(p_body text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v text := btrim(coalesce(p_body, '')); new_id bigint;
+begin
+  perform _require_staff();
+  if v = '' then raise exception 'Type a message first'; end if;
+  if length(v) > 1000 then raise exception 'Messages can be at most 1,000 characters'; end if;
+  insert into chat_messages(user_id, body) values (auth.uid(), v) returning id into new_id;
+  return jsonb_build_object('id', new_id);
+end $$;
+
 create or replace function _log(p_kind text, p_doc text, p_summary text) returns void
 language sql security definer set search_path = public as $$
   insert into activity(kind, doc_id, summary, user_id) values (p_kind, p_doc, p_summary, auth.uid());

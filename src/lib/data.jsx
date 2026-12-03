@@ -9,7 +9,7 @@ import { index } from './calc.js'
 
 const STAFF_TABLES = ['settings', 'locations', 'suppliers', 'items', 'bom', 'stock', 'customers', 'profiles', 'sales', 'sales_lines',
   'returns', 'return_lines', 'purchase_orders', 'po_lines', 'po_receipts', 'supplier_payments', 'work_orders', 'wo_components',
-  'wo_issues', 'inv_moves', 'activity']
+  'wo_issues', 'inv_moves', 'activity', 'chat_messages']
 const CUSTOMER_TABLES = ['settings', 'locations', 'items', 'bom', 'stock', 'customers', 'sales', 'sales_lines']
 
 // Supabase returns at most 1000 rows per request, so page through big tables
@@ -21,6 +21,11 @@ async function fetchAll(table) {
     // table (02_logic.sql not re-run yet) just shows an empty feed instead of breaking the app
     const { data, error } = await supabase.from('activity').select('*').order('id', { ascending: false }).limit(400)
     return error ? [] : data
+  }
+  if (table === 'chat_messages') {
+    // team chat: the newest 300 messages, oldest first; missing table (SQL not pasted yet) = empty chat
+    const { data, error } = await supabase.from('chat_messages').select('*').order('id', { ascending: false }).limit(300)
+    return error ? [] : data.reverse()
   }
   const out = []
   for (let from = 0; ; from += 1000) {
@@ -101,6 +106,34 @@ export function DataProvider({ profile, children }) {
     }, 700)
   }, [profile?.id, toast])
 
+  // Team chat: a message from someone else pops up as a notice unless you're on the Chat page.
+  // "Seen up to" is remembered per login on this device, for the unread count in the menu.
+  const pageRef = useRef('/')
+  const seenKey = 'chatSeen:' + (profile?.id || '')
+  const [chatSeen, setChatSeen] = useState(() => { try { return Number(localStorage.getItem(seenKey)) || null } catch { return null } })
+  const markChatSeen = useCallback(id => {
+    setChatSeen(s => { if (s != null && id <= s) return s; try { localStorage.setItem(seenKey, String(id)) } catch { /* ignore */ } return id })
+  }, [seenKey])
+  const chatIn = useCallback(row => {
+    if (!row || row.user_id === profile?.id) return   // (the general listener reloads the messages)
+    if (pageRef.current === '/chat') return
+    const p = (dbRef.current?.profiles || []).find(x => x.id === row.user_id)
+    const who = (p?.full_name || p?.email || 'A teammate').trim()
+    const text = row.body.length > 120 ? row.body.slice(0, 117) + '…' : row.body
+    toast(`${who}: ${text}`, 'chat', '/chat')
+  }, [profile?.id, toast])
+  const sendChat = useCallback(async body => {
+    const { data, error } = await supabase.rpc('send_chat', { p_body: body })
+    if (error) { toast(error.message, 'error'); return null }
+    markChatSeen(data.id)
+    await load(new Set(['chat_messages']))
+    return data
+  }, [toast, load, markChatSeen])
+  // first time on this device: start with everything already there counted as read
+  const lastChat = db?.chat_messages?.length ? db.chat_messages[db.chat_messages.length - 1].id : 0
+  useEffect(() => { if (db && chatSeen == null) markChatSeen(lastChat) }, [!!db]) // eslint-disable-line react-hooks/exhaustive-deps
+  const chatUnread = isStaff && db?.chat_messages ? db.chat_messages.filter(m => m.id > (chatSeen ?? lastChat) && m.user_id !== profile?.id).length : 0
+
   // first load + realtime: a change by anyone refreshes everyone's screen. Only the tables that changed
   // are downloaded again (a sale touches ~5 of the 21), collected over 400 ms so one transaction = one refresh.
   const dirty = useRef(new Set()), otherChanged = useRef(false)
@@ -121,17 +154,19 @@ export function DataProvider({ profile, children }) {
     let ch = supabase.channel('erp-live')
       .on('postgres_changes', { event: '*', schema: 'public' }, ({ table }) => changed(table))
     if (isStaff) ch = ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity' }, ({ new: row }) => teammateDid(row))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, ({ new: row }) => chatIn(row))
     ch.subscribe(status => {
       setLive(status === 'SUBSCRIBED')
       // back online after a dropped connection: changes made meanwhile were missed, so load everything once
       if (status === 'SUBSCRIBED') { if (connectedBefore) reload(); connectedBefore = true }
     })
-    if (import.meta.env.DEV) { window.__teammateDid = teammateDid; window.__changed = changed }   // dev only: simulate teammates
+    if (import.meta.env.DEV) { window.__teammateDid = teammateDid; window.__changed = changed; window.__chatIn = chatIn }   // dev only: simulate teammates
     return () => { clearTimeout(timer.current); supabase.removeChannel(ch) }
-  }, [reload, isStaff, teammateDid, changed])
+  }, [reload, isStaff, teammateDid, changed, chatIn])
 
   // Who's online: every staff screen joins a presence channel and says which page it's on.
   const page = useLocation().pathname
+  pageRef.current = page
   const presence = useRef(null)
   useEffect(() => {
     if (!isStaff || !profile?.id) return
@@ -174,6 +209,7 @@ export function DataProvider({ profile, children }) {
   }, [reload, toast, isStaff])
 
   const ix = useMemo(() => (db ? index(db) : null), [db])
-  const value = { db, ix, version, reload, call, toast, toasts, ripple, setRipple, live, lastSync, error, profile, isStaff, online }
+  const value = { db, ix, version, reload, call, toast, toasts, ripple, setRipple, live, lastSync, error, profile, isStaff, online,
+    sendChat, chatUnread, markChatSeen }
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>
 }

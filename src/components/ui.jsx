@@ -172,6 +172,8 @@ const ICONS = {
   camera: 'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   mail: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6',
   chevron: 'M9 18l6-6-6-6',
+  chat: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+  send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
 }
 export const Icon = ({ name, size = 16 }) => (
   <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -471,7 +473,7 @@ export function Toasts() {
   const { toasts } = useData()
   const nav = useNavigate()
   return <div className="toasts">{toasts.map(t => <div key={t.id} className={'toast ' + t.tone}>
-    {t.tone === 'live' && <span className="toast-live">Live</span>}<span>{t.msg}</span>{t.to && <button className="toast-open" onClick={() => nav(t.to)}>Open →</button>}
+    {t.tone === 'live' && <span className="toast-live">Live</span>}{t.tone === 'chat' && <span className="toast-live">Chat</span>}<span>{t.msg}</span>{t.to && <button className="toast-open" onClick={() => nav(t.to)}>Open →</button>}
   </div>)}</div>
 }
 
